@@ -24,4 +24,11 @@ else
     echo 'DJANGO_SUPERUSER_PASSWORD unset — skipping superuser creation.'
 fi
 
-exec "$@"
+# Frames hold one chat message at most, so anything near 16 KB is abuse.
+exec uvicorn core.asgi:application \
+    --host 0.0.0.0 \
+    --port 8000 \
+    --workers 2 \
+    --ws-max-size 16384 \
+    --ws-ping-interval 20 \
+    --ws-ping-timeout 10
