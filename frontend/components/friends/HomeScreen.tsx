@@ -1,0 +1,116 @@
+"use client";
+
+import { useState } from "react";
+
+import { Button } from "@/components/ui/Button";
+import { ElasticScroll } from "@/components/ui/ElasticScroll";
+import { Icon } from "@/components/ui/Icon";
+import { IconButton } from "@/components/ui/IconButton";
+import { ListGroup } from "@/components/ui/ListGroup";
+import { StatusLabel } from "@/components/ui/StatusLabel";
+import { useStore } from "@/hooks/useStore";
+import type { Friend } from "@/services/friend.service";
+import { stores } from "@/stores";
+
+import { AccountSheet } from "./AccountSheet";
+import { AddFriendSheet } from "./AddFriendSheet";
+import { FriendRow } from "./FriendRow";
+import { FriendSheet } from "./FriendSheet";
+import { InviteSheet } from "./InviteSheet";
+import { OwnCode } from "./OwnCode";
+
+type OpenSheet = "add" | "account" | null;
+
+export function HomeScreen() {
+  const { list, loaded } = useStore(stores.friends);
+  const { online, connected, roomElsewhere } = useStore(stores.lobby);
+  const [sheet, setSheet] = useState<OpenSheet>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+
+  const accepted = list.filter(({ status }) => status === "ACCEPTED");
+  const waiting = list.filter(({ status }) => status === "PENDING");
+  const groups = [
+    {
+      title: "Wants to be friends",
+      friends: waiting.filter(({ direction }) => direction === "incoming"),
+    },
+    { title: "Online", friends: accepted.filter(({ id }) => online.has(id)) },
+    { title: "Offline", friends: accepted.filter(({ id }) => !online.has(id)) },
+    {
+      title: "Waiting for an answer",
+      friends: waiting.filter(({ direction }) => direction === "outgoing"),
+    },
+  ].filter(({ friends }) => friends.length);
+
+  return (
+    <main className="flex h-full flex-col">
+      <ElasticScroll className="safe-top mx-auto w-full max-w-lg px-4 pb-8">
+        <header className="flex items-start justify-between pb-4 pt-6">
+          <div>
+            <h1 className="text-[34px] font-semibold leading-[41px] tracking-[-0.01em] text-ink wide:text-[26px] wide:leading-8">
+              Friends
+            </h1>
+            <div aria-live="polite" className="text-[15px] leading-5 text-faint">
+              <StatusLabel online={connected}>{!connected && ", connecting"}</StatusLabel>
+            </div>
+          </div>
+          <IconButton
+            icon="person"
+            label="Your account"
+            onPress={() => setSheet("account")}
+            className="-mr-2 text-ink"
+          />
+        </header>
+
+        <div className="space-y-8">
+          {roomElsewhere && (
+            <div className="flex items-center justify-between gap-3 rounded-[18px] bg-card py-3 pl-4 pr-3">
+              <p className="text-[15px] leading-5 text-soft">
+                You&apos;re chatting with {stores.friends.nameById(roomElsewhere.friend)} in another
+                window
+              </p>
+              <Button compact tone="lit" onClick={() => stores.lobby.continueHere()}>
+                Move here
+              </Button>
+            </div>
+          )}
+          <OwnCode />
+          {loaded && !groups.length && <NoFriends />}
+          {groups.map(({ title, friends }) => (
+            <div key={title} className="friend-rows">
+              <ListGroup title={title}>
+                {friends.map((friend: Friend) => (
+                  <FriendRow key={friend.id} friend={friend} onSelect={() => setSelectedId(friend.id)} />
+                ))}
+              </ListGroup>
+            </div>
+          ))}
+        </div>
+      </ElasticScroll>
+
+      <div className="safe-bottom mx-auto w-full max-w-lg px-4 pt-3">
+        <Button tone="primary" wide onClick={() => setSheet("add")}>
+          <Icon name="personAdd" size={22} />
+          Add a friend
+        </Button>
+      </div>
+
+      <AddFriendSheet open={sheet === "add"} onClose={() => setSheet(null)} />
+      <AccountSheet open={sheet === "account"} onClose={() => setSheet(null)} />
+      <FriendSheet
+        friend={list.find(({ id }) => id === selectedId)}
+        onClose={() => setSelectedId(null)}
+      />
+      <InviteSheet />
+    </main>
+  );
+}
+
+function NoFriends() {
+  return (
+    <p className="px-4 text-[17px] leading-6 text-soft">
+      Send your code to someone you liked talking to, or add theirs. When they come online, their
+      window lights up here.
+    </p>
+  );
+}
