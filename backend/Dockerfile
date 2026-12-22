@@ -1,22 +1,18 @@
-FROM python:3.12-slim AS builder
+# ---- Build Stage ----
+FROM python:3.12-alpine AS builder
 
 WORKDIR /app
-
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
-
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    libpq-dev gcc \
-    && rm -rf /var/lib/apt/lists/*
 
 RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
+# Every dependency ships a ready-made Alpine wheel, so no compiler is needed.
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --only-binary :all: -r requirements.txt
 
 
-FROM python:3.12-slim AS runner
+# ---- Runtime Stage ----
+FROM python:3.12-alpine AS runner
 
 WORKDIR /app
 
@@ -24,10 +20,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH="/opt/venv/bin:$PATH"
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    libpq5 \
-    dumb-init \
-    && rm -rf /var/lib/apt/lists/*
+RUN apk add --no-cache dumb-init
 
 COPY --from=builder /opt/venv /opt/venv
 
