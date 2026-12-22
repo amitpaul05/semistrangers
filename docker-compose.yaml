@@ -1,0 +1,68 @@
+services:
+  api:
+    build:
+      context: ./backend
+    container_name: semistranger_api
+    # Frames hold one chat message at most, so anything near 16 KB is abuse.
+    command: uvicorn core.asgi:application --host 0.0.0.0 --port 8000 --workers 2 --ws-max-size 16384 --ws-ping-interval 20 --ws-ping-timeout 10
+    # Loopback only: Docker's DNAT rules bypass ufw, so a bare port would be public
+    # in plaintext. Host Nginx terminates TLS and connects locally.
+    ports:
+      - "127.0.0.1:8009:8000"
+    env_file:
+      - ./backend/.env
+    volumes:
+      - ./backend/staticfiles:/app/staticfiles
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: always
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL-http://localhost:8009}
+    container_name: semistranger_web
+    ports:
+      - "127.0.0.1:3009:3000"
+    depends_on:
+      - api
+    restart: always
+
+  db:
+    image: postgres:16-alpine
+    container_name: semistranger_postgres
+    command: postgres -c shared_buffers=64MB -c max_connections=50
+    expose:
+      - "5432"
+    env_file:
+      - ./backend/.env
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d $$POSTGRES_DB -U $$POSTGRES_USER"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+    restart: always
+
+  redis:
+    image: redis:7-alpine
+    container_name: semistranger_redis
+    # Chats live here and nowhere else, so nothing may ever be written to disk.
+    command: redis-server --save "" --appendonly no
+    expose:
+      - "6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+    restart: always
+
+volumes:
+  postgres_data:
+    name: semistranger_postgres_data
