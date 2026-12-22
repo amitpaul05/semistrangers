@@ -1,0 +1,224 @@
+@import "tailwindcss";
+
+/* List and chat side by side. The height keeps phones held sideways on the phone layout. */
+@custom-variant wide (@media (min-width: 768px) and (min-height: 500px));
+
+/* Night outside, lamplight inside. Neutrals stay near grey; only the lamp has colour. */
+:root {
+  --page: #f4f4f3;
+  --card: #ffffff;
+  --raised: #e9e9ea;
+  --line: rgb(24 25 31 / 0.09);
+  --line-strong: rgb(24 25 31 / 0.2);
+  --ink: #18191f;
+  --soft: #4d4f59;
+  --faint: #60626d;
+  --lamp: #f5bd62;
+  --on-lamp: #2a1c05;
+  --lamp-text: #8a5a08;
+  --danger: #c22f35;
+  --online: #1b7a3e;
+  --frame: #c3c5cc;
+  --pane: #5b5f6d;
+  --sill: #aeb1ba;
+  --silhouette: rgb(74 44 4 / 0.72);
+  --silhouette-dark: rgb(0 0 0 / 0.28);
+  --sidebar: clamp(320px, 28vw, 400px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #101115;
+    --card: #1a1b21;
+    --raised: #26272f;
+    --line: rgb(236 237 242 / 0.08);
+    --line-strong: rgb(236 237 242 / 0.22);
+    --ink: #ecedf2;
+    --soft: #adafbb;
+    --faint: #8b8e9b;
+    --lamp: #f0b85f;
+    --lamp-text: #f0b85f;
+    --danger: #ff7a7f;
+    --online: #56c97f;
+    --frame: #3a3c47;
+    --pane: #17181e;
+    --sill: #4a4c59;
+    --silhouette-dark: rgb(255 255 255 / 0.07);
+  }
+}
+
+@theme inline {
+  --animate-spin: spin 0.8s steps(8) infinite;
+  --color-page: var(--page);
+  --color-card: var(--card);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-faint: var(--faint);
+  --color-lamp: var(--lamp);
+  --color-on-lamp: var(--on-lamp);
+  --color-lamp-text: var(--lamp-text);
+  --color-danger: var(--danger);
+  --color-online: var(--online);
+  --color-frame: var(--frame);
+  --color-pane: var(--pane);
+  --color-sill: var(--sill);
+  --color-silhouette: var(--silhouette);
+  --color-silhouette-dark: var(--silhouette-dark);
+  --font-sans: var(--font-anek), system-ui, sans-serif;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--page);
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+button,
+input,
+textarea {
+  touch-action: manipulation;
+}
+
+:focus-visible {
+  outline: 2px solid var(--lamp-text);
+  outline-offset: 2px;
+}
+
+input:focus-visible,
+textarea:focus-visible,
+[role="dialog"]:focus-visible {
+  outline: none;
+}
+
+.app-shell {
+  position: fixed;
+  inset: 0 0 auto;
+  height: var(--app-height, 100dvh);
+  transform: translateY(var(--app-offset, 0));
+  overflow: hidden;
+}
+
+.safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+
+.safe-bottom {
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+/* Small buttons still answer to a full 44pt touch. */
+.hit-area {
+  position: relative;
+}
+
+.hit-area::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+
+.sheet {
+  max-height: calc(100% - env(safe-area-inset-top) - 24px);
+  padding-bottom: max(24px, env(safe-area-inset-bottom));
+}
+
+/* Covers the gap that opens under the sheet while it is pulled up. */
+.sheet::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 200px;
+  background: inherit;
+
+  @variant wide {
+    display: none;
+  }
+}
+
+.elastic-scroll {
+  overscroll-behavior: none;
+  scrollbar-width: none;
+
+  @media (pointer: fine) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+}
+
+.elastic-content {
+  min-height: 100%;
+}
+
+/* iOS brings its own rubber band, but only for content taller than its box. */
+@supports (-webkit-touch-callout: none) {
+  .elastic-scroll {
+    overscroll-behavior: contain;
+  }
+
+  .elastic-content {
+    min-height: calc(100% + 1px);
+  }
+}
+
+.spinner {
+  animation: spin 0.8s steps(8) infinite;
+}
+
+.typing-dot {
+  animation: typing 1.2s ease-in-out infinite;
+}
+
+@keyframes typing {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .typing-dot {
+    animation: none;
+  }
+}
+
+/* Hairlines start where the text starts, as in iOS lists. */
+.list-group > li + li::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto var(--separator-inset, 16px);
+  height: 1px;
+  background: var(--line);
+}
+
+.list-group > li {
+  position: relative;
+}
+
+.friend-rows {
+  --separator-inset: 72px;
+}
+
+/* Lists inside a sheet sit one surface higher. */
+.raised-rows .list-group {
+  background: var(--raised);
+}
+
+.composer-input {
+  field-sizing: content;
+  min-height: 44px;
+  max-height: 132px;
+}
