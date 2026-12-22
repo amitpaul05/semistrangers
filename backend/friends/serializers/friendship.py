@@ -1,0 +1,41 @@
+from rest_framework import serializers
+
+from friends.models import Friendship
+
+
+class FriendshipSerializer(serializers.ModelSerializer):
+    """A friendship as seen by the logged-in user; the other side's nickname never leaks."""
+
+    direction = serializers.SerializerMethodField()
+    display_name = serializers.SerializerMethodField()
+    friend_code = serializers.SerializerMethodField()
+    nickname = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Friendship
+        fields = ("id", "status", "direction", "display_name", "friend_code", "nickname")
+        read_only_fields = fields
+
+    @property
+    def viewer(self):
+        return self.context["request"].user
+
+    def get_direction(self, friendship) -> str:
+        return "outgoing" if friendship.requester_id == self.viewer.pk else "incoming"
+
+    def get_display_name(self, friendship) -> str:
+        return friendship.other(self.viewer).display_name
+
+    def get_friend_code(self, friendship) -> str:
+        return friendship.other(self.viewer).friend_code
+
+    def get_nickname(self, friendship) -> str:
+        return getattr(friendship, friendship.nickname_field(self.viewer))
+
+
+class FriendRequestSerializer(serializers.Serializer):
+    friend_code = serializers.CharField(max_length=20)
+
+
+class NicknameSerializer(serializers.Serializer):
+    nickname = serializers.CharField(max_length=30, allow_blank=True)
