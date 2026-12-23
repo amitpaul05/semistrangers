@@ -1,0 +1,69 @@
+import { friendships, type BlockedPerson, type Friend } from "@/services/friend.service";
+
+import { Store } from "./store";
+
+interface FriendsState {
+  loaded: boolean;
+  list: Friend[];
+  blocked: BlockedPerson[];
+}
+
+export class FriendsStore extends Store<FriendsState> {
+  private static readonly BLANK: FriendsState = { loaded: false, list: [], blocked: [] };
+
+  constructor() {
+    super(FriendsStore.BLANK);
+  }
+
+  static nameOf(friend: Friend | undefined): string {
+    return friend ? friend.nickname || friend.display_name : "Your friend";
+  }
+
+  find(id: number | null): Friend | undefined {
+    return this.state.list.find((friend) => friend.id === id);
+  }
+
+  nameById(id: number | null): string {
+    return FriendsStore.nameOf(this.find(id));
+  }
+
+  async load(): Promise<void> {
+    const [list, blocked] = await Promise.all([friendships.list(), friendships.blocked()]);
+    this.set({ loaded: true, list, blocked });
+  }
+
+  clear(): void {
+    this.set(FriendsStore.BLANK);
+  }
+
+  async add(friendCode: string): Promise<Friend> {
+    const friend = await friendships.add(friendCode);
+    await this.load();
+    return friend;
+  }
+
+  accept(id: number): Promise<void> {
+    return this.change(friendships.accept(id));
+  }
+
+  rename(id: number, nickname: string): Promise<void> {
+    return this.change(friendships.rename(id, nickname));
+  }
+
+  remove(id: number): Promise<void> {
+    return this.change(friendships.remove(id));
+  }
+
+  block(id: number): Promise<void> {
+    return this.change(friendships.block(id));
+  }
+
+  unblock(id: number): Promise<void> {
+    return this.change(friendships.unblock(id));
+  }
+
+  private async change(request: Promise<unknown>): Promise<void> {
+    await request;
+    await this.load();
+  }
+}

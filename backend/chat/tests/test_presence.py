@@ -1,0 +1,151 @@
+import pytest
+from asgiref.sync import sync_to_async
+
+from core.testing import SocketClient
+from friends.tests.factories import FriendshipFactory
+
+from .base import PRESENCE_PATH, ChatTestCase
+
+
+@pytest.mark.django_db(transaction=True)
+class TestPresence(ChatTestCase):
+    async def test_friends_see_each_other_until_the_last_tab_closes(
+        self, alex_api, mitu_api, friendship
+    ):
+        async with self.lobby(alex_api) as alex:
+            assert (await alex.receive_until("hello"))["online"] == []
+
+            async with self.lobby(mitu_api) as tab:
+                assert (await tab.receive_until("hello"))["online"] == [friendship.pk]
+                assert (await alex.receive_until("presence"))["online"] is True
+
+                async with self.lobby(mitu_api):
+                    pass
+                # Longer than any Redis read timeout: a quiet socket has to stay open.
+                assert await alex.is_silent(seconds=6)
+
+            assert (await alex.receive_until("presence"))["online"] is False
+
+            async with self.lobby(mitu_api) as phone:
+                assert (await alex.receive_until("presence"))["online"] is True
+                await phone.vanish_before_the_reply(type="ping")
+                assert (await alex.receive_until("presence"))["online"] is False
+
+    async def test_strangers_learn_nothing(self, alex_api, mitu_api):
+        async with self.lobby(alex_api) as alex:
+            await alex.receive_until("hello")
+            async with self.lobby(mitu_api) as mitu:
+                assert (await mitu.receive_until("hello"))["online"] == []
+                assert await alex.is_silent()
+
+    async def test_only_logged_in_users_from_our_own_site_connect(self, api, alex_api):
+        async with SocketClient(PRESENCE_PATH, api) as anonymous:
+            assert await anonymous.receive() == {"closed": 4401}
+        async with SocketClient(PRESENCE_PATH, alex_api, origin="https://evil.example") as evil:
+            assert evil.handshake["type"] == "websocket.close"
+
+    async def test_logging_out_closes_that_sessions_sockets(self, alex, alex_api, api):
+        await sync_to_async(api.force_login)(alex)
+        async with self.lobby(alex_api) as leaving, self.lobby(api) as staying:
+            await leaving.receive_until("hello")
+            await staying.receive_until("hello")
+            await sync_to_async(alex_api.post)("/backend/api/accounts/logout/")
+
+            assert await leaving.receive() == {"closed": 4401}
+            assert await staying.is_silent()
+
+    async def test_a_password_change_from_anywhere_closes_every_socket(self, alex, alex_api):
+        async with self.lobby(alex_api) as lobby:
+            await lobby.receive_until("hello")
+            alex.set_password("changed-by-shell-1")
+            await alex.asave()
+
+            assert await lobby.receive() == {"closed": 4401}
+
+    async def test_a_new_friendship_reaches_open_tabs(self, alex, mitu, alex_api):
+        async with self.lobby(alex_api) as lobby:
+            await lobby.receive_until("hello")
+            await sync_to_async(FriendshipFactory)(requester=mitu, addressee=alex)
+
+            assert (await lobby.receive_until("friends_changed"))["online"] == []
+
+
+@pytest.mark.django_db(transaction=True)
+class TestInvites(ChatTestCase):
+    async def test_two_accepting_tabs_still_make_one_room(self, alex_api, mitu_api, friendship):
+        async with (
+            self.lobby(mitu_api) as phone,
+            self.lobby(mitu_api) as laptop,
+            self.lobby(alex_api) as alex,
+        ):
+            await alex.receive_until("hello")
+            await alex.send(type="invite", friend=friendship.pk)
+            assert (await alex.receive_until("invite_sent"))["expires_in"] == 30
+            await phone.receive_until("invite")
+            await laptop.receive_until("invite")
+
+            await phone.send(type="accept", friend=friendship.pk)
+            room = await phone.receive_until("room")
+            await laptop.send(type="accept", friend=friendship.pk)
+
+            assert (await alex.receive_until("room"))["id"] == room["id"]
+            assert (await laptop.receive_until("error"))["message"] == "That invite has expired."
+
+    async def test_asking_each_other_opens_the_chat(self, alex_api, mitu_api, friendship):
+        async with self.lobby(mitu_api) as mitu, self.lobby(alex_api) as alex:
+            await alex.receive_until("hello")
+            await alex.send(type="invite", friend=friendship.pk)
+            await mitu.receive_until("invite")
+            await mitu.send(type="invite", friend=friendship.pk)
+
+            assert await mitu.receive_until("room")
+            assert await alex.receive_until("room")
+
+    async def test_declining_tells_the_inviter(self, alex_api, mitu_api, friendship):
+        async with self.lobby(mitu_api) as mitu, self.lobby(alex_api) as alex:
+            await alex.receive_until("hello")
+            await alex.send(type="invite", friend=friendship.pk)
+            await mitu.receive_until("invite")
+            await mitu.send(type="decline", friend=friendship.pk)
+
+            assert (await alex.receive_until("invite_closed"))["reason"] == "declined"
+            await mitu.send(type="accept", friend=friendship.pk)
+            assert (await mitu.receive_until("error"))["request"] == "accept"
+
+    async def test_an_invite_survives_a_refresh_and_then_expires(
+        self, alex_api, mitu_api, friendship, settings
+    ):
+        settings.CHAT_INVITE_SECONDS = 3
+        async with self.lobby(mitu_api) as mitu, self.lobby(alex_api) as alex:
+            await alex.receive_until("hello")
+            await alex.send(type="invite", friend=friendship.pk)
+            await mitu.receive_until("invite")
+            async with self.lobby(mitu_api) as refreshed:
+                (invite,) = (await refreshed.receive_until("hello"))["invites"]
+                assert invite["friend"] == friendship.pk
+                assert 1 <= invite["expires_in"] <= 3
+
+            await mitu.communicator.receive_nothing(3.2)
+            await mitu.send(type="accept", friend=friendship.pk)
+            assert (await mitu.receive_until("error"))["message"] == "That invite has expired."
+
+    async def test_offline_friends_and_strangers_cannot_be_invited(self, alex_api, friendship):
+        async with self.lobby(alex_api) as alex:
+            await alex.receive_until("hello")
+            await alex.send(type="invite", friend=friendship.pk)
+            assert (await alex.receive_until("error"))["message"] == "They just went offline."
+            await alex.send(type="invite", friend=friendship.pk + 1)
+            assert (await alex.receive_until("error"))["friend"] == friendship.pk + 1
+
+    async def test_one_chat_at_a_time(self, mitu, alex_api, mitu_api, friendship):
+        rafi_friendship = await sync_to_async(FriendshipFactory)(addressee=mitu)
+        rafi_api = await sync_to_async(self.client_for)(rafi_friendship.requester)
+        async with (
+            self.live_chat(alex_api, mitu_api, friendship),
+            self.lobby(mitu_api),
+            self.lobby(rafi_api) as rafi,
+        ):
+            await rafi.receive_until("hello")
+            await rafi.send(type="invite", friend=rafi_friendship.pk)
+
+            assert "already in a chat" in (await rafi.receive_until("error"))["message"]

@@ -1,0 +1,62 @@
+from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
+from django.contrib.auth.models import PermissionsMixin
+from django.core.validators import RegexValidator
+from django.db import models
+
+from .codes import FriendCode
+
+
+class UserManager(BaseUserManager):
+    use_in_migrations = True
+
+    @classmethod
+    def normalize_username(cls, username):
+        return username.strip().lower()
+
+    def get_by_natural_key(self, username):
+        return self.get(username=self.normalize_username(username))
+
+    def create_user(self, username, password=None, **extra_fields):
+        username = self.normalize_username(username)
+        extra_fields.setdefault("display_name", username)
+        user = self.model(username=username, **extra_fields)
+        user.set_password(password)
+        user.save(using=self._db)
+        return user
+
+    def create_superuser(self, username, password=None, **extra_fields):
+        return self.create_user(
+            username, password, is_staff=True, is_superuser=True, **extra_fields
+        )
+
+
+class User(AbstractBaseUser, PermissionsMixin):
+    USERNAME_FIELD = "username"
+
+    username = models.CharField(
+        max_length=30,
+        unique=True,
+        validators=[
+            RegexValidator(
+                r"^[a-z0-9_]{3,30}$",
+                "Use 3 to 30 letters, numbers or underscores.",
+            )
+        ],
+        help_text="Private. Used only to log in and never shown to anyone else.",
+    )
+    display_name = models.CharField(max_length=30)
+    friend_code = models.CharField(
+        max_length=7, unique=True, default=FriendCode.generate, editable=False
+    )
+    recovery_code_hash = models.CharField(max_length=128, blank=True, editable=False)
+    is_active = models.BooleanField(default=True)
+    is_staff = models.BooleanField(default=False)
+    date_joined = models.DateTimeField(auto_now_add=True)
+
+    objects = UserManager()
+
+    class Meta:
+        ordering = ("-date_joined",)
+
+    def __str__(self):
+        return self.username

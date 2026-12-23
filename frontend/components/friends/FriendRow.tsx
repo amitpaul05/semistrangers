@@ -1,0 +1,86 @@
+"use client";
+
+import { motion } from "motion/react";
+
+import { Button } from "@/components/ui/Button";
+import { Countdown } from "@/components/ui/Countdown";
+import { FriendWindow } from "@/components/ui/FriendWindow";
+import { StatusLabel } from "@/components/ui/StatusLabel";
+import { useStore } from "@/hooks/useStore";
+import { SPRING } from "@/lib/motion";
+import type { Friend } from "@/services/friend.service";
+import { stores } from "@/stores";
+import { FriendsStore } from "@/stores/friends.store";
+
+interface FriendRowProps {
+  friend: Friend;
+  onSelect: () => void;
+}
+
+export function FriendRow({ friend, onSelect }: FriendRowProps) {
+  const { online, invites } = useStore(stores.lobby);
+  const { room, ending } = useStore(stores.chat);
+  const chatting = !!room && !ending;
+  const isPartner = chatting && room.friend === friend.id;
+  const invite = invites.find((candidate) => candidate.friend === friend.id);
+  const asking = invite?.direction === "outgoing";
+  const isOnline = online.has(friend.id);
+  const isRequest = friend.status === "PENDING" && friend.direction === "incoming";
+  const detail = () => {
+    if (asking) return "Asking";
+    // Two friends can share a name, so the code helps to tell a request apart.
+    if (friend.status === "PENDING") return friend.friend_code;
+    return (
+      <StatusLabel online={isOnline}>{friend.nickname && ` · ${friend.display_name}`}</StatusLabel>
+    );
+  };
+
+  return (
+    <motion.li
+      layout="position"
+      transition={SPRING.screen}
+      aria-current={isPartner || undefined}
+      className={`flex min-h-[68px] items-center gap-3 pr-3 transition-colors duration-150 ${
+        isPartner ? "wide:bg-raised" : "hover:bg-line"
+      }`}
+    >
+      <button
+        type="button"
+        onClick={onSelect}
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-2 pl-4 text-left transition-opacity duration-150 active:opacity-60"
+      >
+        <FriendWindow seed={friend.id} lit={isOnline} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[17px] font-medium leading-[22px] text-ink">
+            {FriendsStore.nameOf(friend)}
+          </span>
+          <span className="block truncate text-[15px] leading-5 text-faint">{detail()}</span>
+          {asking && (
+            <span className="mt-1.5 block max-w-32">
+              <Countdown invite={invite} />
+            </span>
+          )}
+        </span>
+      </button>
+      {isRequest && (
+        <Button
+          compact
+          tone="primary"
+          onClick={() => stores.toast.guard(() => stores.friends.accept(friend.id))}
+        >
+          Accept
+        </Button>
+      )}
+      {asking && (
+        <Button compact onClick={() => stores.lobby.cancel(friend.id)}>
+          Cancel
+        </Button>
+      )}
+      {isOnline && !invite && !chatting && (
+        <Button compact tone="lit" onClick={() => stores.lobby.invite(friend.id)}>
+          Ask to chat
+        </Button>
+      )}
+    </motion.li>
+  );
+}

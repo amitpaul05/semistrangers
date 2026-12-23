@@ -1,0 +1,114 @@
+import json
+
+import pytest
+import redis
+from asgiref.testing import ApplicationCommunicator
+from channels.layers import channel_layers
+from django.conf import settings
+from django.core.cache import cache
+from rest_framework.test import APIClient
+
+from accounts.tests.factories import UserFactory
+from core.asgi import application
+
+
+class ApiTestCase:
+    """Shared fixtures; test classes inherit from it."""
+
+    @pytest.fixture(autouse=True)
+    def clean_redis(self):
+        client = redis.Redis.from_url(settings.REDIS_URL)
+        client.flushdb()
+        cache.clear()
+        # A layer holds locks of the event loop that built it, and each test has its own.
+        channel_layers.backends.clear()
+        yield
+        client.flushdb()
+        client.close()
+
+    @pytest.fixture
+    def api(self):
+        return APIClient()
+
+    @pytest.fixture
+    def alex(self, db):
+        return UserFactory(display_name="Alex")
+
+    @pytest.fixture
+    def mitu(self, db):
+        return UserFactory(display_name="Mitu")
+
+    @staticmethod
+    def client_for(user) -> APIClient:
+        client = APIClient()
+        client.force_login(user)
+        return client
+
+
+class SocketClient:
+    """A browser's side of a WebSocket, using the cookies of a logged-in APIClient."""
+
+    TIMEOUT = 3
+
+    def __init__(self, path: str, api: APIClient | None = None, origin="http://localhost:3009"):
+        cookies = "; ".join(
+            f"{name}={morsel.value}" for name, morsel in (api.cookies if api else {}).items()
+        )
+        self.is_gone = False
+        self.communicator = ApplicationCommunicator(
+            self._run,
+            {
+                "type": "websocket",
+                "path": path,
+                "query_string": b"",
+                "headers": [(b"origin", origin.encode()), (b"cookie", cookies.encode())],
+                "subprotocols": [],
+            },
+        )
+
+    async def _run(self, scope, receive, send):
+        async def send_while_here(message):
+            if self.is_gone:
+                raise OSError("The browser is gone.")
+            await send(message)
+
+        await application(scope, receive, send_while_here)
+
+    async def __aenter__(self):
+        await self.communicator.send_input({"type": "websocket.connect"})
+        self.handshake = await self.communicator.receive_output(self.TIMEOUT)
+        return self
+
+    async def __aexit__(self, *exc_info):
+        await self.close()
+
+    async def send(self, **frame):
+        await self.send_text(json.dumps(frame))
+
+    async def send_text(self, text: str):
+        await self.communicator.send_input({"type": "websocket.receive", "text": text})
+
+    async def receive(self) -> dict:
+        """The next frame, or {"closed": code} once the server hung up."""
+        output = await self.communicator.receive_output(self.TIMEOUT)
+        if output["type"] == "websocket.close":
+            return {"closed": output["code"]}
+        return json.loads(output["text"])
+
+    async def receive_until(self, frame_type: str) -> dict:
+        while (frame := await self.receive()).get("type") != frame_type:
+            assert "closed" not in frame, f"closed while waiting for {frame_type}"
+        return frame
+
+    async def is_silent(self, seconds: float = 0.2) -> bool:
+        return await self.communicator.receive_nothing(seconds)
+
+    async def vanish_before_the_reply(self, **frame):
+        """Lose the connection so that the server only notices while answering."""
+        self.is_gone = True
+        await self.send(**frame)
+
+    async def close(self):
+        if not self.communicator.future.done():
+            await self.communicator.send_input({"type": "websocket.disconnect", "code": 1001})
+            await self.communicator.wait(self.TIMEOUT)

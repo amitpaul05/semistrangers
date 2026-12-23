@@ -1,0 +1,162 @@
+import { LiveStore } from "./live.store";
+
+export interface Invite {
+  friend: number;
+  direction: "incoming" | "outgoing";
+  expiresAt: number;
+  seconds: number;
+}
+
+export interface OpenRoom {
+  id: string;
+  friend: number;
+}
+
+interface LobbyState {
+  connected: boolean;
+  online: ReadonlySet<number>;
+  invites: Invite[];
+  /** A chat that is still open in another tab or on another device. */
+  roomElsewhere: OpenRoom | null;
+}
+
+interface LobbyEvents {
+  onLoggedOut: () => void;
+  onRoom: (room: OpenRoom) => void;
+  /** The chat this window already shows. */
+  currentRoomId: () => string | undefined;
+  onFriendsChanged: () => void;
+  onNotice: (message: string) => void;
+}
+
+type FriendFrame = { friend: number };
+
+export class LobbyStore extends LiveStore<LobbyState> {
+  private expiryTimer?: ReturnType<typeof setTimeout>;
+
+  constructor(private readonly events: LobbyEvents) {
+    super(
+      { connected: false, online: new Set(), invites: [], roomElsewhere: null },
+      events.onLoggedOut,
+    );
+  }
+
+  protected readonly handlers = {
+    hello: (frame: {
+      online: number[];
+      invites: (FriendFrame & { expires_in: number })[];
+      room: (OpenRoom & { elsewhere: boolean }) | null;
+    }) => {
+      const outgoing = this.state.invites.filter(({ direction }) => direction === "outgoing");
+      this.set({
+        online: new Set(frame.online),
+        invites: outgoing,
+        roomElsewhere:
+          frame.room?.elsewhere && frame.room.id !== this.events.currentRoomId()
+            ? frame.room
+            : null,
+      });
+      frame.invites.forEach((invite) => this.handlers.invite(invite));
+      if (frame.room && !frame.room.elsewhere) this.events.onRoom(frame.room);
+    },
+    presence: ({ friend, online }: FriendFrame & { online: boolean }) => {
+      const next = new Set(this.state.online);
+      if (online) next.add(friend);
+      else next.delete(friend);
+      this.set({ online: next });
+    },
+    friends_changed: ({ online }: { online: number[] }) => {
+      this.set({ online: new Set(online) });
+      this.events.onFriendsChanged();
+    },
+    invite: ({ friend, expires_in }: FriendFrame & { expires_in: number }) =>
+      this.addInvite(friend, "incoming", expires_in),
+    invite_sent: ({ friend, expires_in }: FriendFrame & { expires_in: number }) =>
+      this.addInvite(friend, "outgoing", expires_in),
+    invite_closed: ({ friend, reason }: FriendFrame & { reason: string }) => {
+      if (reason === "declined" && this.inviteFor(friend)?.direction === "outgoing") {
+        this.events.onNotice("Not right now. Maybe later.");
+      }
+      this.dropInvite(friend);
+    },
+    room: (room: OpenRoom) => {
+      this.set({ invites: [], roomElsewhere: null });
+      this.events.onRoom(room);
+    },
+    room_closed: ({ id }: { id: string }) => {
+      if (this.state.roomElsewhere?.id === id) this.set({ roomElsewhere: null });
+    },
+    error: ({ friend, message, request }: FriendFrame & { message: string; request: string }) => {
+      if (request === "accept") this.dropInvite(friend);
+      this.events.onNotice(message);
+    },
+  };
+
+  open(): void {
+    this.openSocket("/backend/ws/presence/");
+  }
+
+  close(): void {
+    clearTimeout(this.expiryTimer);
+    this.closeSocket();
+  }
+
+  inviteFor(friend: number): Invite | undefined {
+    return this.state.invites.find((invite) => invite.friend === friend);
+  }
+
+  get incoming(): Invite | undefined {
+    return this.state.invites.find(({ direction }) => direction === "incoming");
+  }
+
+  invite(friend: number): void {
+    this.ask("invite", friend);
+  }
+
+  accept(friend: number): void {
+    this.ask("accept", friend);
+  }
+
+  decline(friend: number): void {
+    this.ask("decline", friend);
+    this.dropInvite(friend);
+  }
+
+  cancel(friend: number): void {
+    this.ask("cancel", friend);
+    this.dropInvite(friend);
+  }
+
+  continueHere(): void {
+    const room = this.state.roomElsewhere;
+    this.set({ roomElsewhere: null });
+    if (room) this.events.onRoom(room);
+  }
+
+  protected onRefused(): void {}
+
+  private ask(type: string, friend: number): void {
+    if (!this.send({ type, friend })) this.events.onNotice("Reconnecting. Try again in a second.");
+  }
+
+  private addInvite(friend: number, direction: Invite["direction"], seconds: number): void {
+    const invite = { friend, direction, seconds, expiresAt: Date.now() + seconds * 1000 };
+    this.set({ invites: [...this.state.invites.filter((other) => other.friend !== friend), invite] });
+    this.scheduleExpiry();
+  }
+
+  private dropInvite(friend: number): void {
+    this.set({ invites: this.state.invites.filter((invite) => invite.friend !== friend) });
+  }
+
+  private scheduleExpiry(): void {
+    clearTimeout(this.expiryTimer);
+    const { invites } = this.state;
+    if (!invites.length) return;
+    const next = Math.min(...invites.map(({ expiresAt }) => expiresAt));
+    this.expiryTimer = setTimeout(() => {
+      this.set({ invites: this.state.invites.filter(({ expiresAt }) => expiresAt > Date.now()) });
+      this.scheduleExpiry();
+    }, Math.max(0, next - Date.now()) + 20);
+  }
+}
