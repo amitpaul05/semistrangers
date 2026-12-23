@@ -36,7 +36,7 @@ export function Button({
   return (
     <motion.button
       type="button"
-      whileTap={{ scaleX: 1.02, scaleY: 0.93 }}
+      whileTap={{ scaleX: 1.04, scaleY: 0.84 }}
       transition={SPRING.squash}
       disabled={disabled || busy}
       aria-busy={busy}

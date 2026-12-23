@@ -7,7 +7,7 @@ export const SPRING = {
   /** Bubbles, buttons and icons: a small visible bounce. */
   pop: { type: "spring", stiffness: 520, damping: 26, mass: 0.8 },
   /** A pressed button: soft, and slow enough to be seen stretching back. */
-  squash: { type: "spring", stiffness: 480, damping: 14, mass: 0.8 },
+  squash: { type: "spring", stiffness: 380, damping: 10, mass: 0.8 },
   /** The two edges of a moving highlight: one runs ahead, the other catches up. */
   lead: { type: "spring", stiffness: 700, damping: 46, mass: 1 },
   trail: { type: "spring", stiffness: 260, damping: 28, mass: 1 },
