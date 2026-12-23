@@ -27,6 +27,7 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image" },
   appleWebApp: { capable: true, title: SITE.name, statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
+  verification: { google: "lbHt46RymHz94CFIb386u6Mq7ScxlX22YzY5hAfn1zQ" },
 };
 
 export const viewport: Viewport = {
