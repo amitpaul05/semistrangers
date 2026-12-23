@@ -36,8 +36,8 @@ export function Button({
   return (
     <motion.button
       type="button"
-      whileTap={{ scale: 0.95 }}
-      transition={SPRING.pop}
+      whileTap={{ scaleX: 1.02, scaleY: 0.93 }}
+      transition={SPRING.squash}
       disabled={disabled || busy}
       aria-busy={busy}
       className={`inline-flex shrink-0 cursor-pointer select-none items-center justify-center gap-2 font-medium transition-[opacity,background-color] duration-150 enabled:hover:opacity-85 disabled:cursor-default disabled:opacity-40 ${size} ${wide ? "w-full" : ""} ${TONES[tone]}`}

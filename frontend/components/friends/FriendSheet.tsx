@@ -89,7 +89,7 @@ function FriendOptions({ friend, onDone }: { friend: Friend; onDone: () => void 
         />
       )}
       <div className="raised-rows">
-        <ListGroup>
+        <ListGroup presses="slide">
           <ActionRow
             icon="remove"
             label={actions.remove.label}

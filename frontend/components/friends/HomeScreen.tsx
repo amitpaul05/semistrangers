@@ -85,7 +85,7 @@ export function HomeScreen() {
           {loaded && !groups.length && <NoFriends />}
           {groups.map(({ title, friends }) => (
             <div key={title} className="friend-rows">
-              <ListGroup title={title}>
+              <ListGroup title={title} presses="tap">
                 {friends.map((friend: Friend) => (
                   <FriendRow key={friend.id} friend={friend} onSelect={() => setSelectedId(friend.id)} />
                 ))}
