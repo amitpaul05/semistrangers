@@ -1,3 +1,4 @@
+import { ReturningVisitor } from "@/lib/returning-visitor";
 import { accounts, type EntryValues, type User } from "@/services/account.service";
 
 import { Store } from "./store";
@@ -37,6 +38,7 @@ export class SessionStore extends Store<SessionState> {
   }
 
   private become(user: User | null, recoveryCode = this.state.recoveryCode): void {
+    ReturningVisitor.remember(!!user);
     this.set({ user, status: user ? "in" : "out", recoveryCode: user && recoveryCode });
   }
 }

@@ -1,4 +1,4 @@
-# Semi Stranger
+# Semi Strangers
 
 A private chat for two people who met once in an anonymous chat. They log in, add each other
 by code, see when the other one is online, and talk while both are there. Messages live only

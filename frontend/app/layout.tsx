@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Anek_Bangla } from "next/font/google";
 
+import { ReturningVisitor } from "@/lib/returning-visitor";
+import { SITE } from "@/lib/site";
+
 import "./globals.css";
 
 const anek = Anek_Bangla({
@@ -9,9 +12,20 @@ const anek = Anek_Bangla({
 });
 
 export const metadata: Metadata = {
-  title: "Semi Stranger",
-  description: "Find someone you met once, and talk while you are both there. Nothing is kept.",
-  appleWebApp: { capable: true, title: "Semi Stranger", statusBarStyle: "black-translucent" },
+  metadataBase: new URL(SITE.url),
+  title: SITE.title,
+  description: SITE.description,
+  applicationName: SITE.name,
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    siteName: SITE.name,
+    title: SITE.title,
+    description: SITE.description,
+    url: "/",
+  },
+  twitter: { card: "summary_large_image" },
+  appleWebApp: { capable: true, title: SITE.name, statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
 };
 
@@ -28,8 +42,12 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${anek.variable} antialiased`}>
-      <body>{children}</body>
+    // The inline script marks <html> before React starts, which React would report otherwise.
+    <html lang="en" className={`${anek.variable} antialiased`} suppressHydrationWarning>
+      <body>
+        <script dangerouslySetInnerHTML={{ __html: ReturningVisitor.SCRIPT }} />
+        {children}
+      </body>
     </html>
   );
 }

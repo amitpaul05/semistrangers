@@ -24,7 +24,8 @@ export function App() {
   useViewportFit();
   useEffect(() => stores.start(), []);
 
-  const covered = !!room && !isWide;
+  const welcoming = status === "loading" || status === "out";
+  const covered =!!room && !isWide;
   const chatAway = isWide ? { x: 0, opacity: 0 } : { x: "100%", opacity: 1 };
 
   return (
@@ -33,14 +34,14 @@ export function App() {
         <Overlays>
           <AnimatePresence initial={false}>
             <motion.div
-              key={status}
+              key={welcoming ? "welcome" : status}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={FADE}
-              className="absolute inset-0"
+              className={`absolute inset-0 ${status === "loading" ? "until-known" : ""}`}
             >
-              {status === "out" && <AuthScreen />}
+              {welcoming && <AuthScreen />}
               {status === "unreachable" && <Unreachable />}
               {status === "in" && (
                 <div className="h-full wide:flex">

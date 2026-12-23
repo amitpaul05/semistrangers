@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ElasticScroll } from "@/components/ui/ElasticScroll";
 import { Sheet } from "@/components/ui/Sheet";
-import { useIsWide } from "@/hooks/useIsWide";
+import { SITE } from "@/lib/site";
 import type { EntryValues } from "@/services/account.service";
 
 import { EntryForm } from "./EntryForm";
@@ -19,39 +19,41 @@ const TITLES: Record<Way, string> = {
   recover: "Use your recovery code",
 };
 
+/** Laid out by CSS alone, because it is shown before any JavaScript has run. */
 export function AuthScreen() {
   const [way, setWay] = useState<Way | null>(null);
-  const isWide = useIsWide();
-
-  const actions = (
-    <div className="safe-bottom mx-auto w-full max-w-lg space-y-2 px-4 pt-4 wide:max-w-md wide:pt-8">
-      <Button tone="primary" wide onClick={() => setWay("signup")}>
-        Create account
-      </Button>
-      <Button tone="plain" wide onClick={() => setWay("login")}>
-        I already have one
-      </Button>
-    </div>
-  );
 
   return (
     <main className="flex h-full flex-col wide:flex-row">
-      {isWide && <NightStreet />}
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <ElasticScroll className="flex flex-col wide:justify-center wide:py-8">
-          {!isWide && <NightStreet />}
-          <div className="mx-auto w-full max-w-lg px-4 pt-8 wide:max-w-md wide:pt-0">
-            <h1 className="text-[34px] font-semibold leading-[41px] tracking-[-0.01em] text-ink">
-              Find each other again
-            </h1>
-            <p className="mt-2 text-[17px] leading-6 text-soft">
-              For two people who met once in an anonymous chat. Swap codes, see when the other one
-              is around, and talk. When you leave, the chat is gone.
-            </p>
-          </div>
-          {isWide && actions}
-        </ElasticScroll>
-        {!isWide && actions}
+      <div className="hidden wide:contents">
+        <NightStreet />
+      </div>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col wide:justify-center wide:py-8">
+        <div className="flex min-h-0 flex-1 flex-col wide:flex-initial">
+          <ElasticScroll className="flex flex-col">
+            <div className="wide:hidden">
+              <NightStreet />
+            </div>
+            <div className="mx-auto w-full max-w-lg px-4 pt-8 wide:max-w-md wide:pt-0">
+              <p className="mb-1 text-[17px] font-medium leading-6 text-lamp-text">{SITE.name}</p>
+              <h1 className="text-[34px] font-semibold leading-[41px] tracking-[-0.01em] text-ink">
+                Find each other again
+              </h1>
+              <p className="mt-2 text-[17px] leading-6 text-soft">
+                For two people who met once in an anonymous chat. Swap codes, see when the other
+                one is around, and talk. When you leave, the chat is gone.
+              </p>
+            </div>
+          </ElasticScroll>
+        </div>
+        <div className="safe-bottom mx-auto w-full max-w-lg space-y-2 px-4 pt-4 wide:max-w-md wide:pt-8">
+          <Button tone="primary" wide onClick={() => setWay("signup")}>
+            Create account
+          </Button>
+          <Button tone="plain" wide onClick={() => setWay("login")}>
+            I already have one
+          </Button>
+        </div>
       </div>
 
       <Sheet open={way !== null} title={way ? TITLES[way] : ""} onClose={() => setWay(null)}>
