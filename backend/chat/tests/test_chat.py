@@ -143,8 +143,8 @@ class TestLeaving(ChatTestCase):
             ([], 120),
             ([{"type": "background", "on": True}], 600),
             ([{"type": "background", "on": True}, {"type": "background", "on": False}], 120),
-            ([{"type": "background", "on": True}, {"type": "leaving"}], 10),
-            ([{"type": "leaving"}, {"type": "background", "on": True}], 10),
+            ([{"type": "background", "on": True}, {"type": "leaving"}], 30),
+            ([{"type": "leaving"}, {"type": "background", "on": True}], 30),
         ],
     )
     async def test_the_wait_depends_on_how_someone_left(

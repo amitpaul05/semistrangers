@@ -19,19 +19,22 @@ interface FriendRowProps {
 
 export function FriendRow({ friend, onSelect }: FriendRowProps) {
   const { online, invites } = useStore(stores.lobby);
-  const { room, ending } = useStore(stores.chat);
+  const { room, partnerAway, ending } = useStore(stores.chat);
   const chatting = !!room && !ending;
   const isPartner = chatting && room.friend === friend.id;
   const invite = invites.find((candidate) => candidate.friend === friend.id);
   const asking = invite?.direction === "outgoing";
-  const isOnline = online.has(friend.id);
+  const reconnecting = isPartner && partnerAway;
+  const isOnline = online.has(friend.id) && !reconnecting;
   const isRequest = friend.status === "PENDING" && friend.direction === "incoming";
   const detail = () => {
     if (asking) return "Asking";
     // Two friends can share a name, so the code helps to tell a request apart.
     if (friend.status === "PENDING") return friend.friend_code;
     return (
-      <StatusLabel online={isOnline}>{friend.nickname && ` · ${friend.display_name}`}</StatusLabel>
+      <StatusLabel online={isOnline} reconnecting={reconnecting}>
+        {friend.nickname && ` · ${friend.display_name}`}
+      </StatusLabel>
     );
   };
 
