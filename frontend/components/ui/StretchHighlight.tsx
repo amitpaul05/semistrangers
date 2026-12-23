@@ -46,8 +46,10 @@ export function StretchHighlight({
     animate(end, target.end, forward ? SPRING.lead : SPRING.trail);
   }, [target, start, end]);
 
-  const vertical = useMotionTemplate`inset(calc(${start}px + ${inset}px) ${inset}px calc(100% - ${end}px + ${inset}px) round ${radius}px)`;
-  const horizontal = useMotionTemplate`inset(${inset}px calc(100% - ${end}px + ${inset}px) ${inset}px calc(${start}px + ${inset}px) round ${radius}px)`;
+  // As text, because useMotionTemplate leaves out a plain 0.
+  const gap = `${inset}px`;
+  const vertical = useMotionTemplate`inset(calc(${start}px + ${gap}) ${gap} calc(100% - ${end}px + ${gap}) round ${radius}px)`;
+  const horizontal = useMotionTemplate`inset(${gap} calc(100% - ${end}px + ${gap}) ${gap} calc(${start}px + ${gap}) round ${radius}px)`;
 
   return (
     <motion.div
