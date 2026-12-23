@@ -10,6 +10,7 @@ import type { Message } from "@/stores/chat.store";
 
 import { MessageBubble } from "./MessageBubble";
 import { MessageStatus } from "./MessageStatus";
+import { PartnerNote } from "./PartnerNote";
 
 interface MessageListProps {
   name: string;
@@ -25,7 +26,7 @@ const belongTogether = (first: Message | undefined, second: Message | undefined)
   second.sent_at - first.sent_at < GROUP_WITHIN_MS;
 
 export function MessageList({ name, onSelect }: MessageListProps) {
-  const { messages, ready, partnerTyping, ending } = useStore(stores.chat);
+  const { messages, ready, partnerAway, partnerTyping, ending } = useStore(stores.chat);
   const lastMine = messages.findLast(({ mine }) => mine);
 
   return (
@@ -56,6 +57,7 @@ export function MessageList({ name, onSelect }: MessageListProps) {
             </AnimatePresence>
           </ol>
           {lastMine && !ending && <MessageStatus message={lastMine} />}
+          {partnerAway && !ending && <PartnerNote name={name} />}
           <AnimatePresence>{partnerTyping && <TypingBubble key="typing" />}</AnimatePresence>
         </>
       )}

@@ -12,7 +12,7 @@ class Absence(ABC):
 
 
 class ClosedTab(Absence):
-    """Closed or refreshed: a refresh is back within seconds, a closed tab never is."""
+    """Closed or refreshed: a refresh is back within seconds, a closed tab rarely is."""
 
     @property
     def grace_seconds(self) -> int:

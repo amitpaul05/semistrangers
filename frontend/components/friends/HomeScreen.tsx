@@ -25,19 +25,22 @@ type OpenSheet = "add" | "account" | null;
 export function HomeScreen() {
   const { list, loaded } = useStore(stores.friends);
   const { online, connected, roomElsewhere } = useStore(stores.lobby);
+  const { room, ending } = useStore(stores.chat);
   const isWide = useIsWide();
   const [sheet, setSheet] = useState<OpenSheet>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
   const accepted = list.filter(({ status }) => status === "ACCEPTED");
+  // A locked phone drops off, but the person you are chatting with has not gone.
+  const isAround = ({ id }: Friend) => online.has(id) || (!ending && room?.friend === id);
   const waiting = list.filter(({ status }) => status === "PENDING");
   const groups = [
     {
       title: "Wants to be friends",
       friends: waiting.filter(({ direction }) => direction === "incoming"),
     },
-    { title: "Online", friends: accepted.filter(({ id }) => online.has(id)) },
-    { title: "Offline", friends: accepted.filter(({ id }) => !online.has(id)) },
+    { title: "Online", friends: accepted.filter(isAround) },
+    { title: "Offline", friends: accepted.filter((friend) => !isAround(friend)) },
     {
       title: "Waiting for an answer",
       friends: waiting.filter(({ direction }) => direction === "outgoing"),

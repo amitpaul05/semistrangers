@@ -49,9 +49,10 @@ No. You both need the site open. Agree on a time before you end a chat.
 **Will my phone notify me?**
 No. Invites only show up while the site is open.
 
-**What if I close the page or lose my connection?**
-Come back and the chat is still there, if you're quick. It waits 10 seconds after you close the
-page, 2 minutes if your internet drops, and 10 minutes if you switch to another app.
+**What if I lock my phone, close the page or lose my connection?**
+Come back and the chat is still there, with anything they wrote meanwhile. It waits 10 minutes if
+you lock your phone or switch to another app, 2 minutes if your internet drops, and 30 seconds after
+you close the page. Your friend sees "Reconnecting" until you're back.
 
 **Can I see old chats?**
 No, they're gone. If you refresh the page during a chat, the last 50 messages come back.
