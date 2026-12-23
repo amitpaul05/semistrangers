@@ -1,54 +1,88 @@
 # Semi Strangers
 
-A private chat for two people who met once in an anonymous chat. They log in, add each other
-by code, see when the other one is online, and talk while both are there. Messages live only
-in Redis, never on disk, and are deleted when the chat ends.
+You met someone in an anonymous chat, like Two Strangers, and you want to talk to them again.
+Add each other here once, and you can.
 
-## Run it locally
+**Open it: https://www.semistrangers.asf.run**
 
-```sh
-cp backend/.env.example backend/.env
-docker compose up -d --build
-```
+It's free and runs in your browser. There is no app to install, and it doesn't ask for your email
+or phone number. It is not connected to Two Strangers.
 
-| What | Where |
+## 1. Create your account
+
+| Tap "Create account" | Fill in three things | Save your recovery code |
+| --- | --- | --- |
+| <img src="docs/screenshots/welcome.png" width="240" alt="Welcome page with a Create account button"> | <img src="docs/screenshots/sign-up.png" width="240" alt="Sign up form with username, name and password"> | <img src="docs/screenshots/recovery-code.png" width="240" alt="Recovery code with a Copy code button"> |
+
+Friends see your name, never your username. The name doesn't have to be real.
+
+Keep the recovery code somewhere safe. It is shown once, and it's the only way back in if you
+forget your password.
+
+## 2. Add your friend
+
+| Share your code | Or type theirs | They tap "Accept" |
+| --- | --- | --- |
+| <img src="docs/screenshots/your-code.png" width="240" alt="Friends page with your code at the top"> | <img src="docs/screenshots/add-friend.png" width="240" alt="Add a friend form with a code typed in"> | <img src="docs/screenshots/accept.png" width="240" alt="Friend request with an Accept button"> |
+
+Only one of you needs to add the other. Swap codes before you leave the anonymous chat, because
+you can't search for people here by name.
+
+## 3. Chat
+
+| A lit window means online | They get 30 seconds to answer | Talk |
+| --- | --- | --- |
+| <img src="docs/screenshots/online.png" width="240" alt="Friend online with an Ask to chat button"> | <img src="docs/screenshots/invite.png" width="240" alt="Chat invite with an Open the chat button"> | <img src="docs/screenshots/chat.png" width="240" alt="Chat between two friends"> |
+
+| Hold a message to react or reply | Tap "End" when you're done |
 | --- | --- |
-| App | http://localhost:3009 |
-| Admin | http://localhost:8009/backend/admin/ |
-| API docs | http://localhost:8009/backend/api/docs/ |
+| <img src="docs/screenshots/react.png" width="240" alt="Emoji reactions with Reply and Copy"> | <img src="docs/screenshots/end.png" width="240" alt="Box asking whether to end the chat"> |
 
-For frontend work with hot reload, stop the `web` container and run `npm run dev -- -p 3009`
-in `frontend/` with `NEXT_PUBLIC_API_URL=http://localhost:8009` in `.env.local`.
+Ending the chat deletes every message for both of you. You stay friends, so you can chat again
+any time you're both online.
 
-## Tests
+## Questions
 
-```sh
-docker compose exec api pytest
-```
+**Can I message someone who is offline?**
+No. You both need the site open. Agree on a time before you end a chat.
 
-## After changing a model
+**Will my phone notify me?**
+No. Invites only show up while the site is open.
 
-```sh
-docker compose up -d --build api
-docker compose exec api python manage.py makemigrations
-docker compose cp api:/app/<app>/migrations/. backend/<app>/migrations/
-```
+**What if I close the page or lose my connection?**
+Come back and the chat is still there, if you're quick. It waits 10 seconds after you close the
+page, 2 minutes if your internet drops, and 10 minutes if you switch to another app.
 
-## Go live
+**Can I see old chats?**
+No, they're gone. If you refresh the page during a chat, the last 50 messages come back.
 
-1. In `backend/.env` set a new `SECRET_KEY`, `DEBUG=False`, `ALLOWED_HOSTS=yourdomain.com`,
-   `CSRF_TRUSTED_ORIGINS=https://yourdomain.com`, `CORS_ALLOWED_ORIGINS=` (empty),
-   `BEHIND_TLS_PROXY=True`, and new database and superuser passwords.
-2. Create `.env` next to `docker-compose.yaml` with `NEXT_PUBLIC_API_URL=` (empty).
-3. `docker compose up -d --build`
+**Can anyone else read my messages?**
+Other users can't. Messages do pass through our server and are not end-to-end encrypted, so don't
+send passwords or bank details. Your friend can also take a screenshot.
 
-## How it fits together
+**Can I send photos or make calls?**
+No, only text and emoji.
 
-- `backend/accounts`: login. Each way in (sign up, log in, recover) is a strategy.
-- `backend/friends`: friendships, nicknames and blocks. One row per pair.
-- `backend/chat`: `PresenceConsumer` is open in every tab, `ChatConsumer` once per chat. Each
-  message type is a handler in `chat/handlers/`; rooms are changed only by `ChatRoomService`.
-- `frontend/services` talk to the server, `frontend/stores` hold state, `frontend/components`
-  draw it.
+**I forgot my password.**
+Tap "I already have one", then "I forgot my password", and enter your recovery code. You get a
+new code afterwards, so save that one too. Without a code we can't get your account back.
 
-Icons are from Framework7 Icons (MIT).
+**How do I remove or block someone?**
+Tap their name on the Friends page. They aren't told that you blocked them. To unblock, tap the
+person icon at the top right.
+
+**Can I give a friend a different name?**
+Yes. Tap their name and set a nickname. Only you see it.
+
+**Can I put it on my home screen?**
+Yes. Open your browser's menu and choose "Add to Home Screen".
+
+**Can I delete my account?**
+There is no button for that yet.
+
+**Something is broken.**
+[Tell us here](https://github.com/amitpaul05/semistrangers/issues). You need a GitHub account.
+
+---
+
+Want to run or change the code? Read [docs/development.md](docs/development.md).

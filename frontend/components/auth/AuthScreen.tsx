@@ -40,8 +40,11 @@ export function AuthScreen() {
                 Find each other again
               </h1>
               <p className="mt-2 text-[17px] leading-6 text-soft">
-                For two people who met once in an anonymous chat. Swap codes, see when the other
-                one is around, and talk. When you leave, the chat is gone.
+                For two people who met once on Two Strangers or another anonymous chat. Swap codes,
+                see when the other one is around, and talk. When you leave, the chat is gone.
+              </p>
+              <p className="mt-2 text-[13px] leading-[18px] text-faint">
+                Not connected to Two Strangers.
               </p>
             </div>
           </ElasticScroll>
