@@ -40,7 +40,7 @@ export function IdlePane() {
 
   const { title, text } = message();
   return (
-    <section className="flex min-w-0 flex-1 flex-col items-center justify-center gap-8 px-8">
+    <main className="flex min-w-0 flex-1 flex-col items-center justify-center gap-8 px-8">
       <div aria-hidden className="flex max-w-md flex-wrap justify-center gap-6">
         {friends.slice(0, MOST_WINDOWS).map(({ id }) => (
           <FriendWindow key={id} seed={id} lit={online.has(id)} size={64} />
@@ -51,6 +51,6 @@ export function IdlePane() {
         <h2 className="text-[22px] font-semibold leading-7 text-ink">{title}</h2>
         <p className="mt-1 text-[15px] leading-[22px] text-soft">{text}</p>
       </div>
-    </section>
+    </main>
   );
 }

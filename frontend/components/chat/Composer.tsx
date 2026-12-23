@@ -72,7 +72,7 @@ export function Composer({ name }: { name: string }) {
         </AnimatePresence>
         <form
           onSubmit={submit}
-          className="flex items-end rounded-[22px] bg-raised ring-inset transition-shadow duration-150 focus-within:ring-1 focus-within:ring-line-strong"
+          className="flex items-end rounded-[22px] bg-raised ring-inset transition-shadow duration-150 focus-within:ring-1 focus-within:ring-faint"
         >
           <textarea
             ref={input}

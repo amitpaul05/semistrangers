@@ -38,7 +38,7 @@ export function TextField({
       </label>
       <div
         className={`flex items-center rounded-xl bg-raised ring-inset transition-shadow duration-150 focus-within:ring-2 ${
-          error ? "ring-2 ring-danger" : "focus-within:ring-lamp"
+          error ? "ring-2 ring-danger" : "focus-within:ring-lamp-text"
         }`}
       >
         <input

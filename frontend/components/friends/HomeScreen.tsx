@@ -8,6 +8,7 @@ import { Icon } from "@/components/ui/Icon";
 import { IconButton } from "@/components/ui/IconButton";
 import { ListGroup } from "@/components/ui/ListGroup";
 import { StatusLabel } from "@/components/ui/StatusLabel";
+import { useIsWide } from "@/hooks/useIsWide";
 import { useStore } from "@/hooks/useStore";
 import type { Friend } from "@/services/friend.service";
 import { stores } from "@/stores";
@@ -24,6 +25,7 @@ type OpenSheet = "add" | "account" | null;
 export function HomeScreen() {
   const { list, loaded } = useStore(stores.friends);
   const { online, connected, roomElsewhere } = useStore(stores.lobby);
+  const isWide = useIsWide();
   const [sheet, setSheet] = useState<OpenSheet>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
@@ -43,9 +45,14 @@ export function HomeScreen() {
   ].filter(({ friends }) => friends.length);
 
   return (
-    <main className="flex h-full flex-col">
+    // Beside a chat on a wide screen, the chat is the main content.
+    <div
+      role={isWide ? "complementary" : "main"}
+      aria-label="Friends"
+      className="flex h-full flex-col"
+    >
       <ElasticScroll className="safe-top mx-auto w-full max-w-lg px-4 pb-8">
-        <header className="flex items-start justify-between pb-4 pt-6">
+        <div className="flex items-start justify-between pb-4 pt-6">
           <div>
             <h1 className="text-[34px] font-semibold leading-[41px] tracking-[-0.01em] text-ink wide:text-[26px] wide:leading-8">
               Friends
@@ -60,7 +67,7 @@ export function HomeScreen() {
             onPress={() => setSheet("account")}
             className="-mr-2 text-ink"
           />
-        </header>
+        </div>
 
         <div className="space-y-8">
           {roomElsewhere && (
@@ -102,7 +109,7 @@ export function HomeScreen() {
         onClose={() => setSelectedId(null)}
       />
       <InviteSheet />
-    </main>
+    </div>
   );
 }
 
