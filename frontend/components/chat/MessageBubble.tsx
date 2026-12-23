@@ -4,6 +4,7 @@ import { motion, type PanInfo, useMotionValue, useTransform } from "motion/react
 import { memo } from "react";
 
 import { Icon, type IconName } from "@/components/ui/Icon";
+import { PressPop } from "@/components/ui/PressPop";
 import { useLongPress } from "@/hooks/useLongPress";
 import { Device } from "@/lib/device";
 import { SPRING } from "@/lib/motion";
@@ -134,14 +135,17 @@ interface HoverButtonProps {
 
 function HoverButton({ icon, label, onPress }: HoverButtonProps) {
   return (
-    <button
+    <motion.button
       type="button"
       aria-label={label}
       title={label}
       onClick={onPress}
+      whileTap="pressed"
       className="flex size-8 cursor-pointer items-center justify-center rounded-full text-faint transition-colors duration-150 hover:bg-raised hover:text-ink"
     >
-      <Icon name={icon} size={18} />
-    </button>
+      <PressPop>
+        <Icon name={icon} size={18} />
+      </PressPop>
+    </motion.button>
   );
 }

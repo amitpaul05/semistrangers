@@ -5,6 +5,7 @@ import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 
 
 import { Icon } from "@/components/ui/Icon";
 import { IconButton } from "@/components/ui/IconButton";
+import { PressPop } from "@/components/ui/PressPop";
 import { useStore } from "@/hooks/useStore";
 import { Device } from "@/lib/device";
 import { FADE, SPRING } from "@/lib/motion";
@@ -93,12 +94,14 @@ export function Composer({ name }: { name: string }) {
             onPointerDown={(event) => event.preventDefault()}
             initial={false}
             animate={{ scale: canSend ? 1 : 0.6, opacity: canSend ? 1 : 0 }}
-            whileTap={{ scale: 0.86 }}
+            whileTap="pressed"
             transition={SPRING.pop}
             className="flex size-11 shrink-0 cursor-pointer items-center justify-center"
           >
             <span className="flex size-8 items-center justify-center rounded-full bg-lamp text-on-lamp">
-              <Icon name="send" size={18} />
+              <PressPop>
+                <Icon name="send" size={18} />
+              </PressPop>
             </span>
           </motion.button>
         </form>
