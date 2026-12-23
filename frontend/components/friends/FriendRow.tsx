@@ -41,13 +41,13 @@ export function FriendRow({ friend, onSelect }: FriendRowProps) {
       transition={SPRING.screen}
       aria-current={isPartner || undefined}
       className={`flex min-h-[68px] items-center gap-3 pr-3 transition-colors duration-150 ${
-        isPartner ? "wide:bg-raised" : "hover:bg-line"
+        isPartner ? "wide:bg-raised" : ""
       }`}
     >
       <button
         type="button"
         onClick={onSelect}
-        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-2 pl-4 text-left transition-opacity duration-150 active:opacity-60"
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-2 pl-4 text-left"
       >
         <FriendWindow seed={friend.id} lit={isOnline} />
         <span className="min-w-0 flex-1">

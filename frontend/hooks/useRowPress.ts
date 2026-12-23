@@ -47,10 +47,14 @@ export function useRowPress(mode: "tap" | "slide") {
       },
       onPointerMove: (event: PointerEvent<HTMLElement>) => {
         if (event.pointerType !== "mouse") {
-          if (mode === "tap" || !event.isPrimary) return;
-          const { x, y } = touch.current;
-          touch.current.slid ||= Math.hypot(event.clientX - x, event.clientY - y) > SLIDE_AFTER_PX;
-          if (!touch.current.slid) return;
+          const { x, y, slid } = touch.current;
+          const moved = slid || Math.hypot(event.clientX - x, event.clientY - y) > SLIDE_AFTER_PX;
+          if (!moved || !event.isPrimary) return;
+          if (mode === "tap") {
+            clear();
+            return;
+          }
+          touch.current.slid = true;
         }
         show(rowAt(event.currentTarget, event));
       },
