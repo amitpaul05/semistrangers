@@ -217,7 +217,7 @@ textarea:focus-visible,
 }
 
 /* Lists inside a sheet sit one surface higher. */
-.raised-rows .list-group {
+.raised-rows .list-surface {
   background: var(--raised);
 }
 

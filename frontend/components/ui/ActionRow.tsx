@@ -1,4 +1,9 @@
+"use client";
+
+import { motion } from "motion/react";
+
 import { Icon, type IconName } from "./Icon";
+import { PressPop } from "./PressPop";
 
 interface ActionRowProps {
   icon: IconName;
@@ -10,16 +15,19 @@ interface ActionRowProps {
 export function ActionRow({ icon, label, danger = false, onPress }: ActionRowProps) {
   return (
     <li>
-      <button
+      <motion.button
         type="button"
         onClick={onPress}
-        className={`flex min-h-[50px] w-full cursor-pointer items-center justify-between gap-3 px-4 text-left text-[17px] transition-colors duration-150 hover:bg-line active:bg-line ${
+        whileTap="pressed"
+        className={`flex min-h-[50px] w-full cursor-pointer select-none items-center justify-between gap-3 px-4 text-left text-[17px] ${
           danger ? "text-danger" : "text-ink"
         }`}
       >
         {label}
-        <Icon name={icon} size={22} />
-      </button>
+        <PressPop>
+          <Icon name={icon} size={22} />
+        </PressPop>
+      </motion.button>
     </li>
   );
 }

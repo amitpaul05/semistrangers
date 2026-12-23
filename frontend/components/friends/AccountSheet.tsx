@@ -44,7 +44,7 @@ export function AccountSheet({ open, onClose }: AccountSheetProps) {
             ))}
           </ListGroup>
         )}
-        <ListGroup>
+        <ListGroup presses="slide">
           <ActionRow
             icon="chevronRight"
             label="Log out"

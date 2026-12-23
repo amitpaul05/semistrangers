@@ -48,7 +48,7 @@ export function MessageActions({ message, onClose }: MessageActionsProps) {
               </motion.button>
             ))}
           </div>
-          <ListGroup>
+          <ListGroup presses="slide">
             <ActionRow
               icon="reply"
               label="Reply"
