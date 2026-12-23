@@ -25,7 +25,7 @@ export function NightStreet() {
       aria-hidden
       className="safe-top bg-card wide:flex wide:w-1/2 wide:flex-col wide:justify-center wide:border-r wide:border-line"
     >
-      <div className="mx-auto grid w-full max-w-lg grid-cols-4 wide:max-w-md wide:gap-y-12 justify-items-center gap-y-6 px-6 pb-8 pt-10 [@media(max-height:640px)]:pt-6 [@media(max-height:640px)]:[&>*:nth-child(-n+4)]:hidden">
+      <div className="mx-auto grid w-full max-w-lg grid-cols-4 wide:max-w-md wide:gap-y-12 justify-items-center gap-y-6 px-6 pb-8 pt-10 [@media(max-height:700px)]:pt-6 [@media(max-height:700px)]:[&>*:nth-child(-n+4)]:hidden [@media(max-height:600px)]:pb-6 [@media(max-height:600px)]:[&>*:nth-child(n+9)]:hidden">
         {WINDOWS.map((seed, index) => (
           <FriendWindow
             key={index}
