@@ -4,6 +4,7 @@ import sys
 
 import pytest
 from django.conf import settings
+from django.contrib.admin.models import ADDITION, LogEntry
 from django.contrib.auth import BACKEND_SESSION_KEY, HASH_SESSION_KEY, SESSION_KEY
 from django.contrib.auth.hashers import make_password
 from django.contrib.sessions.backends.db import SessionStore as DatabaseSessionStore
@@ -11,6 +12,8 @@ from django.contrib.sessions.models import Session
 from django.core.management import call_command
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
+from django.db.models import TextField
+from django.db.models.functions import Cast
 from rest_framework.test import APIClient
 
 from accounts.models import User
@@ -26,6 +29,11 @@ SIGNUP = {"username": "Alex_CTG", "display_name": "Alex", "password": PASSWORD}
 
 @pytest.mark.django_db(transaction=True)
 class TestSignUpAndLogin(ApiTestCase):
+    @staticmethod
+    def saved_value(field) -> str:
+        """What the database itself holds for the newest account."""
+        return User.objects.values_list(Cast(field, TextField()), flat=True).first()
+
     def test_an_account_survives_a_new_incognito_window(self, api):
         response = api.post(f"{ACCOUNTS_URL}signup/", SIGNUP)
 
@@ -33,6 +41,7 @@ class TestSignUpAndLogin(ApiTestCase):
         assert set(response.data["user"]) == {"username", "display_name", "friend_code"}
         assert response.data["user"]["username"] == "alex_ctg"
         assert api.get(f"{ACCOUNTS_URL}session/").data["user"]["display_name"] == "Alex"
+        assert "alex_ctg" not in self.saved_value("username")
 
         fresh_window = APIClient()
         assert fresh_window.get(f"{ACCOUNTS_URL}session/").data["user"] is None
@@ -167,7 +176,16 @@ class TestAdmin(ApiTestCase):
             "password2": PASSWORD,
         }
 
-        assert client.post("/backend/admin/accounts/user/add/", form).status_code == 302
+        add_url = "/backend/admin/accounts/user/add/"
+        assert client.post(add_url, form).status_code == 302
+        assert client.post(add_url, form).status_code == 200
+        assert User.objects.filter(username="mitu_dhk").count() == 1
+        assert not LogEntry.objects.filter(object_repr__contains="mitu").exists()
+
+        for search, found in (("mitu_dhk", 1), ("mitu_d", 0)):
+            page = client.get("/backend/admin/accounts/user/", {"q": search})
+            assert page.context["cl"].result_count == found
+
         user = User.objects.get(username="mitu_dhk")
         reset = {"usable_password": "true", "password1": "new-lamp-88", "password2": "new-lamp-88"}
         url = f"/backend/admin/accounts/user/{user.pk}/password/"
@@ -185,7 +203,11 @@ class TestMigrations:
 
 @pytest.mark.django_db(transaction=True)
 class TestExistingData(ApiTestCase):
-    BEFORE = [("accounts", "0001_initial"), ("friends", "0001_initial")]
+    BEFORE = [
+        ("accounts", "0001_initial"),
+        ("friends", "0001_initial"),
+        ("admin", "0003_logentry_add_action_flag_choices"),
+    ]
 
     @pytest.fixture
     def old_apps(self):
@@ -205,6 +227,16 @@ class TestExistingData(ApiTestCase):
         alex = old_apps.get_model("accounts", "User").objects.create(
             username="alex_ctg", display_name="Alex", password=password
         )
+        content_type, _ = old_apps.get_model("contenttypes", "ContentType").objects.get_or_create(
+            app_label="accounts", model="user"
+        )
+        old_apps.get_model("admin", "LogEntry").objects.create(
+            user=alex,
+            content_type=content_type,
+            object_id=alex.pk,
+            object_repr="alex_ctg",
+            action_flag=ADDITION,
+        )
         old_session = DatabaseSessionStore()
         old_session[SESSION_KEY] = str(alex.pk)
         old_session[BACKEND_SESSION_KEY] = SessionService.BACKEND
@@ -218,6 +250,7 @@ class TestExistingData(ApiTestCase):
         assert (user["username"], user["display_name"]) == ("alex_ctg", "Alex")
         login = {"username": "alex_ctg", "password": PASSWORD}
         assert APIClient().post(f"{ACCOUNTS_URL}login/", login).status_code == 200
+        assert LogEntry.objects.get().object_repr == f"user {alex.pk}"
 
 
 class TestSecretKey:

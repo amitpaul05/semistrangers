@@ -8,7 +8,7 @@ from .models import User
 class UserAdmin(BaseUserAdmin):
     list_display = ("username", "display_name", "friend_code", "is_active", "date_joined")
     list_filter = ("is_active", "is_staff", "date_joined")
-    search_fields = ("username", "display_name", "friend_code")
+    search_fields = ("=username", "display_name", "friend_code")
     ordering = ("-date_joined",)
     readonly_fields = ("friend_code", "last_login", "date_joined")
     fieldsets = (
