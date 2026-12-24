@@ -1,4 +1,5 @@
 import json
+from contextlib import nullcontext, suppress
 
 import pytest
 import redis
@@ -134,4 +135,6 @@ class SocketClient:
     async def close(self):
         if not self.communicator.future.done():
             await self.communicator.send_input({"type": "websocket.disconnect", "code": 1001})
-            await self.communicator.wait(self.TIMEOUT)
+            # The server may still be noticing that this browser vanished on purpose.
+            with suppress(OSError) if self.is_gone else nullcontext():
+                await self.communicator.wait(self.TIMEOUT)
