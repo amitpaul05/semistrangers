@@ -18,20 +18,32 @@ class PresenceService:
     def __init__(self):
         self.redis = RedisConnection.get()
 
-    async def connect(self, user_id: int, channel: str) -> None:
-        key = ChatKeys.presence(user_id)
+    async def connect(self, user_id: int, channel: str, watching: bool = True) -> None:
+        online, visible = ChatKeys.presence(user_id), ChatKeys.watching(user_id)
         now = time.time()
         async with self.redis.pipeline() as pipe:
-            pipe.zremrangebyscore(key, "-inf", now)
-            pipe.zadd(key, {channel: now + settings.PRESENCE_TTL_SECONDS})
-            pipe.expire(key, settings.PRESENCE_TTL_SECONDS)
+            for key in (online, visible):
+                pipe.zremrangebyscore(key, "-inf", now)
+                pipe.zadd(key, {channel: now + settings.PRESENCE_TTL_SECONDS})
+                pipe.expire(key, settings.PRESENCE_TTL_SECONDS)
+            if not watching:
+                pipe.zrem(visible, channel)
             await pipe.execute()
 
     async def disconnect(self, user_id: int, channel: str) -> None:
-        await self.redis.zrem(ChatKeys.presence(user_id), channel)
+        async with self.redis.pipeline() as pipe:
+            pipe.zrem(ChatKeys.presence(user_id), channel)
+            pipe.zrem(ChatKeys.watching(user_id), channel)
+            await pipe.execute()
 
     async def is_online(self, user_id: int) -> bool:
         return user_id in await self.online_among([user_id])
+
+    async def is_watching(self, user_id: int) -> bool:
+        """Online with a tab in view, not on a locked phone or behind another tab."""
+        return bool(
+            await self.redis.zcount(ChatKeys.watching(user_id), time.time(), "+inf")
+        )
 
     async def online_among(self, user_ids: Iterable[int]) -> set[int]:
         user_ids = list(user_ids)

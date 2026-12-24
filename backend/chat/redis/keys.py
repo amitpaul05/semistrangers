@@ -7,6 +7,10 @@ class ChatKeys:
         return f"chat:presence:{user_id}"
 
     @staticmethod
+    def watching(user_id: int) -> str:
+        return f"chat:watching:{user_id}"
+
+    @staticmethod
     def invite(friendship_id: int, inviter_id: int) -> str:
         return f"chat:invite:{friendship_id}:{inviter_id}"
 

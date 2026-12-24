@@ -76,15 +76,32 @@ class TestPresence(ChatTestCase):
 
 @pytest.mark.django_db(transaction=True)
 class TestInvites(ChatTestCase):
-    async def test_two_accepting_tabs_still_make_one_room(self, alex_api, mitu_api, friendship):
+    async def test_two_accepting_tabs_still_make_one_room(
+        self, alex_api, mitu_api, friendship, push_service
+    ):
         async with (
             self.lobby(mitu_api) as phone,
             self.lobby(mitu_api) as laptop,
             self.lobby(alex_api) as alex,
         ):
             await alex.receive_until("hello")
+            await self.hide(phone, laptop)
             await alex.send(type="invite", friend=friendship.pk)
             assert (await alex.receive_until("invite_sent"))["expires_in"] == 30
+            await alex.send(type="cancel", friend=friendship.pk)
+
+            # With one tab in view, nobody needs a notification.
+            await sync_to_async(self.allow_notifications)(mitu_api)
+            await self.hide(laptop, on=False)
+            await alex.send(type="invite", friend=friendship.pk)
+            assert (await alex.receive_until("invite_sent"))["expires_in"] == 30
+            assert push_service.sent == []
+            await alex.send(type="cancel", friend=friendship.pk)
+
+            await self.hide(laptop)
+            await alex.send(type="invite", friend=friendship.pk)
+            assert (await alex.receive_until("invite_sent"))["expires_in"] == 600
+            assert len(push_service.sent) == 1
             await phone.receive_until("invite")
             await laptop.receive_until("invite")
 

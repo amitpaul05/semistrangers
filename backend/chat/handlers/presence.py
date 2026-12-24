@@ -1,11 +1,22 @@
 from django.conf import settings
 
 from chat.exceptions import ChatError
-from chat.serializers import FriendFrameSerializer
+from chat.serializers import BackgroundFrameSerializer, FriendFrameSerializer
 from chat.services import ChatNotifier
 from core.realtime import Groups
 
 from .base import FrameHandler
+
+
+class VisibilityHandler(FrameHandler):
+    """Tells whether this tab is in view, which decides who needs a notification."""
+
+    type = "background"
+    serializer_class = BackgroundFrameSerializer
+
+    async def handle(self, consumer, on) -> None:
+        consumer.is_watching = not on
+        await consumer.refresh()
 
 
 class FriendFrameHandler(FrameHandler):
@@ -58,22 +69,13 @@ class InviteHandler(FriendFrameHandler):
         if await consumer.invites.seconds_left(friendship_id, inviter_id=friend_id):
             await self.open_room(consumer, friendship_id, friend_id)
             return
-        notifier = ChatNotifier(friendship_id, recipient_id=friend_id)
-        is_away = not await consumer.presence.is_online(friend_id)
-        if is_away and not await notifier.can_reach():
-            raise ChatError(self.OFFLINE_MESSAGE)
+        if await consumer.invites.seconds_left(friendship_id, inviter_id=consumer.user.pk):
+            raise ChatError(self.PENDING_MESSAGE)
         for user_id in (consumer.user.pk, friend_id):
             if await consumer.rooms.active_for(user_id):
                 raise ChatError(consumer.rooms.BUSY_MESSAGE)
 
-        seconds = settings.CHAT_AWAY_INVITE_SECONDS if is_away else settings.CHAT_INVITE_SECONDS
-        if not await consumer.invites.create(
-            friendship_id, consumer.user.pk, consumer.channel_name, seconds
-        ):
-            raise ChatError(self.PENDING_MESSAGE)
-        if is_away:
-            await self._notify(consumer, notifier, friendship_id)
-
+        seconds = await self._create_invite(consumer, friendship_id, friend_id)
         await consumer.channel_layer.group_send(
             Groups.lobby(friend_id),
             {"type": "invite.received", "friend": friendship_id, "expires_in": seconds},
@@ -82,16 +84,41 @@ class InviteHandler(FriendFrameHandler):
             {"type": "invite_sent", "friend": friendship_id, "expires_in": seconds}
         )
 
-    async def _notify(self, consumer, notifier: ChatNotifier, friendship_id: int) -> None:
-        """An invite nobody hears about is worse than none, so it goes when this fails."""
+    async def _create_invite(self, consumer, friendship_id: int, friend_id: int) -> int:
+        """Returns how long it waits: longer for someone who only gets a notification."""
+        is_online = await consumer.presence.is_online(friend_id)
+        problem = None
+        if not await consumer.presence.is_watching(friend_id):
+            problem = await self._notify(consumer, friendship_id, friend_id)
+            if problem is None:
+                return settings.CHAT_AWAY_INVITE_SECONDS
+        # A tab in the background still shows the invite, so an online friend can answer.
+        if not is_online:
+            raise ChatError(problem or self.OFFLINE_MESSAGE)
+        await self._save(consumer, friendship_id, settings.CHAT_INVITE_SECONDS)
+        return settings.CHAT_INVITE_SECONDS
+
+    async def _notify(self, consumer, friendship_id: int, friend_id: int) -> str | None:
+        """Create the invite and send the notification, or return what went wrong."""
+        notifier = ChatNotifier(friendship_id, recipient_id=friend_id)
         inviter_id = consumer.user.pk
+        if not await notifier.can_reach():
+            return self.OFFLINE_MESSAGE
         if not await consumer.invites.claim_notification(friendship_id, inviter_id):
-            await consumer.invites.withdraw(friendship_id, inviter_id)
-            raise ChatError(self.NOTIFIED_MESSAGE)
-        if not await notifier.wants_to_chat():
-            await consumer.invites.withdraw(friendship_id, inviter_id)
-            await consumer.invites.release_notification(friendship_id, inviter_id)
-            raise ChatError(self.UNREACHABLE_MESSAGE)
+            return self.NOTIFIED_MESSAGE
+        # The invite comes first: a quick friend may open the notification right away.
+        await self._save(consumer, friendship_id, settings.CHAT_AWAY_INVITE_SECONDS)
+        if await notifier.wants_to_chat():
+            return None
+        await consumer.invites.withdraw(friendship_id, inviter_id)
+        await consumer.invites.release_notification(friendship_id, inviter_id)
+        return self.UNREACHABLE_MESSAGE
+
+    async def _save(self, consumer, friendship_id: int, seconds: int) -> None:
+        if not await consumer.invites.create(
+            friendship_id, consumer.user.pk, consumer.channel_name, seconds
+        ):
+            raise ChatError(self.PENDING_MESSAGE)
 
 
 class AcceptHandler(FriendFrameHandler):

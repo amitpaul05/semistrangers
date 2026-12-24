@@ -9,6 +9,7 @@ from chat.handlers import (
     HandlerRegistry,
     InviteHandler,
     PingHandler,
+    VisibilityHandler,
 )
 from chat.services import (
     ChatRoomService,
@@ -25,9 +26,15 @@ class PresenceConsumer(LiveConsumer):
     """One per open tab: who is online, and invites in both directions."""
 
     handlers = HandlerRegistry(
-        PingHandler, InviteHandler, AcceptHandler, DeclineHandler, CancelHandler
+        PingHandler,
+        InviteHandler,
+        AcceptHandler,
+        DeclineHandler,
+        CancelHandler,
+        VisibilityHandler,
     )
     refresh_seconds = settings.PRESENCE_REFRESH_SECONDS
+    is_watching = True
 
     async def on_open(self) -> bool:
         self.friends = FriendDirectory(self.user)
@@ -68,7 +75,7 @@ class PresenceConsumer(LiveConsumer):
             )
 
     async def refresh(self) -> None:
-        await self.presence.connect(self.user.pk, self.channel_name)
+        await self.presence.connect(self.user.pk, self.channel_name, self.is_watching)
 
     async def friend_presence(self, event):
         await self.send_json(

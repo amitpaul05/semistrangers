@@ -8,7 +8,13 @@ from .chat import (
     SeenHandler,
     TypingHandler,
 )
-from .presence import AcceptHandler, CancelHandler, DeclineHandler, InviteHandler
+from .presence import (
+    AcceptHandler,
+    CancelHandler,
+    DeclineHandler,
+    InviteHandler,
+    VisibilityHandler,
+)
 
 __all__ = (
     "AcceptHandler",
@@ -25,4 +31,5 @@ __all__ = (
     "ReactionHandler",
     "SeenHandler",
     "TypingHandler",
+    "VisibilityHandler",
 )

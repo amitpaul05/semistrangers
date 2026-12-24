@@ -65,6 +65,7 @@ export class LobbyStore extends LiveStore<LobbyState> {
       // Whoever came or went while we were disconnected was never announced to us.
       this.events.onFriendsChanged();
       this.events.onReady();
+      if (document.hidden) this.reportVisibility();
     },
     presence: ({
       friend,
@@ -106,10 +107,12 @@ export class LobbyStore extends LiveStore<LobbyState> {
 
   open(): void {
     this.openSocket("/backend/ws/presence/");
+    document.addEventListener("visibilitychange", this.reportVisibility);
   }
 
   close(): void {
     clearTimeout(this.expiryTimer);
+    document.removeEventListener("visibilitychange", this.reportVisibility);
     this.closeSocket();
   }
 
@@ -146,6 +149,11 @@ export class LobbyStore extends LiveStore<LobbyState> {
   }
 
   protected onRefused(): void {}
+
+  /** Someone who is not looking gets a notification instead. */
+  private readonly reportVisibility = (): void => {
+    this.send({ type: "background", on: document.hidden });
+  };
 
   private ask(type: string, friend: number): void {
     if (!this.send({ type, friend })) this.events.onNotice("Reconnecting. Try again in a second.");

@@ -44,6 +44,14 @@ class ChatTestCase(ApiTestCase):
         return SocketClient(PRESENCE_PATH, api)
 
     @staticmethod
+    async def hide(*lobbies, on=True):
+        for lobby in lobbies:
+            await lobby.send(type="background", on=on)
+            # Answered in order, so the server knows by the time this returns.
+            await lobby.send(type="ping")
+            await lobby.receive_until("pong")
+
+    @staticmethod
     def chat(api, room_id: str) -> SocketClient:
         return SocketClient(f"/backend/ws/chat/{room_id}/", api)
 
