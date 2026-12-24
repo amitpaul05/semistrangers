@@ -17,6 +17,8 @@ const EXPLANATIONS: Record<NotificationStatus, string> = {
 export function NotificationSwitch() {
   const { status, busy } = useStore(stores.notifications);
   const on = status === "on";
+  // A browser that never did this before can need half a minute.
+  const turningOn = busy && !on;
 
   return (
     <section className="flex items-center justify-between gap-4 rounded-[18px] bg-card py-3 pl-4 pr-3">
@@ -29,7 +31,7 @@ export function NotificationSwitch() {
           aria-live="polite"
           className="mt-0.5 text-[15px] leading-5 text-faint"
         >
-          {EXPLANATIONS[status]}
+          {turningOn ? "Turning on. The first time can take a minute." : EXPLANATIONS[status]}
         </p>
       </div>
       <Switch

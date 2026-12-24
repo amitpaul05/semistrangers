@@ -80,6 +80,8 @@ export class NotificationsStore extends Store<NotificationsState> {
       return Device.isIOS && !Device.isInstalled ? "install" : "unsupported";
     }
     if (notifications.permission === "granted" && (await notifications.isRegistered())) {
+      // Our server nearly always agrees, and waiting for it would look like "off".
+      if (this.following) this.set({ status: "on" });
       await notifications.register();
       localStorage.setItem(NotificationsStore.WAS_ON, "1");
       return "on";
