@@ -166,7 +166,7 @@ class TestInvites(ChatTestCase):
                 async with self.lobby(api) as refreshed:
                     (invite,) = (await refreshed.receive_until("hello"))["invites"]
                     assert (invite["friend"], invite["direction"]) == (friendship.pk, direction)
-                    assert 1 <= invite["expires_in"] <= 3
+                    assert 1 <= invite["expires_in"] <= invite["lasts"] == 3
 
             await mitu.communicator.receive_nothing(3.2)
             await mitu.send(type="accept", friend=friendship.pk)

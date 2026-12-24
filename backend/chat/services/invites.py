@@ -4,16 +4,20 @@ from chat.redis import ChatKeys, RedisConnection
 
 
 class InviteService:
-    """An invite is one expiring key holding the tab that should open the chat."""
+    """An invite is one expiring key: the tab that should open the chat, and its full length."""
 
     def __init__(self):
         self.redis = RedisConnection.get()
+
+    @staticmethod
+    def channel_of(invite: str) -> str:
+        return invite.partition(" ")[0]
 
     async def create(
         self, friendship_id: int, inviter_id: int, channel: str, seconds: int
     ) -> bool:
         created = await self.redis.set(
-            ChatKeys.invite(friendship_id, inviter_id), channel, nx=True, ex=seconds
+            ChatKeys.invite(friendship_id, inviter_id), f"{channel} {seconds}", nx=True, ex=seconds
         )
         return bool(created)
 
@@ -43,6 +47,16 @@ class InviteService:
                 seconds = await self.seconds_left(friendship_id, inviter_id)
                 if seconds:
                     invites.append(
-                        {"friend": friendship_id, "direction": direction, "expires_in": seconds}
+                        {
+                            "friend": friendship_id,
+                            "direction": direction,
+                            "expires_in": seconds,
+                            "lasts": await self._full_length(friendship_id, inviter_id) or seconds,
+                        }
                     )
         return invites
+
+    async def _full_length(self, friendship_id: int, inviter_id: int) -> int:
+        """0 when it ran out just now."""
+        invite = await self.redis.get(ChatKeys.invite(friendship_id, inviter_id))
+        return int((invite or "").partition(" ")[2] or 0)

@@ -4,7 +4,8 @@ export interface Invite {
   friend: number;
   direction: "incoming" | "outgoing";
   expiresAt: number;
-  seconds: number;
+  /** From the moment it was sent, not from when this page heard about it. */
+  lastsMs: number;
 }
 
 export interface OpenRoom {
@@ -50,7 +51,8 @@ export class LobbyStore extends LiveStore<LobbyState> {
   protected readonly handlers = {
     hello: (frame: {
       online: number[];
-      invites: (FriendFrame & Pick<Invite, "direction"> & { expires_in: number })[];
+      invites: (FriendFrame &
+        Pick<Invite, "direction"> & { expires_in: number; lasts: number })[];
       room: (OpenRoom & { elsewhere: boolean }) | null;
     }) => {
       this.set({
@@ -61,8 +63,8 @@ export class LobbyStore extends LiveStore<LobbyState> {
             ? frame.room
             : null,
       });
-      frame.invites.forEach(({ friend, direction, expires_in }) =>
-        this.addInvite(friend, direction, expires_in),
+      frame.invites.forEach(({ friend, direction, expires_in, lasts }) =>
+        this.addInvite(friend, direction, expires_in, lasts),
       );
       if (frame.room && !frame.room.elsewhere) this.events.onRoom(frame.room);
       // Whoever came or went while we were disconnected was never announced to us.
@@ -162,8 +164,14 @@ export class LobbyStore extends LiveStore<LobbyState> {
     if (!this.send({ type, friend })) this.events.onNotice("Reconnecting. Try again in a second.");
   }
 
-  private addInvite(friend: number, direction: Invite["direction"], seconds: number): void {
-    const invite = { friend, direction, seconds, expiresAt: Date.now() + seconds * 1000 };
+  private addInvite(
+    friend: number,
+    direction: Invite["direction"],
+    secondsLeft: number,
+    lasts = secondsLeft,
+  ): void {
+    const expiresAt = Date.now() + secondsLeft * 1000;
+    const invite = { friend, direction, expiresAt, lastsMs: lasts * 1000 };
     this.set({ invites: [...this.state.invites.filter((other) => other.friend !== friend), invite] });
     this.scheduleExpiry();
   }
