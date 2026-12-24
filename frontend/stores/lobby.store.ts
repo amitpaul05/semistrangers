@@ -28,6 +28,8 @@ interface LobbyEvents {
   onFriendsChanged: () => void;
   onFriendSeen: (friend: number, lastOnline: string) => void;
   onNotice: (message: string) => void;
+  /** The server has said what is going on. */
+  onReady: () => void;
 }
 
 type FriendFrame = { friend: number };
@@ -45,22 +47,24 @@ export class LobbyStore extends LiveStore<LobbyState> {
   protected readonly handlers = {
     hello: (frame: {
       online: number[];
-      invites: (FriendFrame & { expires_in: number })[];
+      invites: (FriendFrame & Pick<Invite, "direction"> & { expires_in: number })[];
       room: (OpenRoom & { elsewhere: boolean }) | null;
     }) => {
-      const outgoing = this.state.invites.filter(({ direction }) => direction === "outgoing");
       this.set({
         online: new Set(frame.online),
-        invites: outgoing,
+        invites: [],
         roomElsewhere:
           frame.room?.elsewhere && frame.room.id !== this.events.currentRoomId()
             ? frame.room
             : null,
       });
-      frame.invites.forEach((invite) => this.handlers.invite(invite));
+      frame.invites.forEach(({ friend, direction, expires_in }) =>
+        this.addInvite(friend, direction, expires_in),
+      );
       if (frame.room && !frame.room.elsewhere) this.events.onRoom(frame.room);
       // Whoever came or went while we were disconnected was never announced to us.
       this.events.onFriendsChanged();
+      this.events.onReady();
     },
     presence: ({
       friend,

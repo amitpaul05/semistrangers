@@ -1,6 +1,10 @@
+import json
 from contextlib import asynccontextmanager
 
+from types import SimpleNamespace
+
 import pytest
+from pywebpush import WebPushException
 
 from core.testing import ApiTestCase, SocketClient
 from friends.tests.factories import FriendshipFactory
@@ -20,6 +24,20 @@ class ChatTestCase(ApiTestCase):
     @pytest.fixture
     def mitu_api(self, mitu):
         return self.client_for(mitu)
+
+    @pytest.fixture
+    def push_service(self, monkeypatch):
+        """Stands in for Google and Apple. Set `status` to make it refuse."""
+        service = SimpleNamespace(sent=[], status=201)
+
+        def webpush(subscription, data, **options):
+            if service.status != 201:
+                response = SimpleNamespace(status_code=service.status, text="")
+                raise WebPushException("refused", response=response)
+            service.sent.append({**json.loads(data), "ttl": options["ttl"]})
+
+        monkeypatch.setattr("notifications.sender.webpush", webpush)
+        return service
 
     @staticmethod
     def lobby(api) -> SocketClient:

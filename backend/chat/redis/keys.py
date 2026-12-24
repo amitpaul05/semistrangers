@@ -10,6 +10,10 @@ class ChatKeys:
     def invite(friendship_id: int, inviter_id: int) -> str:
         return f"chat:invite:{friendship_id}:{inviter_id}"
 
+    @staticmethod
+    def notified(friendship_id: int, inviter_id: int) -> str:
+        return f"chat:notified:{friendship_id}:{inviter_id}"
+
     @classmethod
     def room(cls, room_id: str) -> str:
         return f"{cls.ROOM_PREFIX}{room_id}"

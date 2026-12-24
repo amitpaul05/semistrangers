@@ -31,7 +31,7 @@ export function FriendRow({ friend, onSelect }: FriendRowProps) {
   const isOnline = online.has(friend.id) && !reconnecting;
   const isRequest = friend.status === "PENDING" && friend.direction === "incoming";
   const detail = () => {
-    if (asking) return "Asking";
+    if (asking) return isOnline ? "Asking" : "Notification sent";
     // Two friends can share a name, so the code helps to tell a request apart.
     if (friend.status === "PENDING") return friend.friend_code;
     return (
@@ -64,7 +64,7 @@ export function FriendRow({ friend, onSelect }: FriendRowProps) {
           <span className="block truncate text-[17px] font-medium leading-[22px] text-ink">
             {FriendsStore.nameOf(friend)}
           </span>
-          <span className="block truncate text-[15px] leading-5 text-faint">{detail()}</span>
+          <span className="block text-[15px] leading-5 text-faint">{detail()}</span>
           {asking && (
             <span className="mt-1.5 block max-w-32">
               <Countdown invite={invite} />
@@ -86,8 +86,8 @@ export function FriendRow({ friend, onSelect }: FriendRowProps) {
           Cancel
         </Button>
       )}
-      {isOnline && !invite && !chatting && (
-        <Button compact tone="lit" onClick={() => stores.lobby.invite(friend.id)}>
+      {(isOnline || friend.reachable) && !invite && !chatting && (
+        <Button compact tone={isOnline ? "lit" : "quiet"} onClick={() => stores.lobby.invite(friend.id)}>
           Ask to chat
         </Button>
       )}

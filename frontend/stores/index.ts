@@ -19,12 +19,16 @@ class AppStores {
     onFriendsChanged: () => this.loadFriends(),
     onFriendSeen: (friend, lastOnline) => this.friends.seen(friend, lastOnline),
     onNotice: (message) => this.toast.show(message),
+    onReady: () => this.answerNotification(),
   });
 
+  /** The friend whose notification opened this page. */
+  private notifiedBy: number | null = null;
   private activeUsername: string | null = null;
 
   start(): () => void {
     const unsubscribe = this.session.subscribe(() => this.followSession());
+    this.readNotification();
     void this.session.refresh();
     return unsubscribe;
   }
@@ -43,6 +47,22 @@ class AppStores {
       this.friends.clear();
       this.notifications.close();
     }
+  }
+
+  private readNotification(): void {
+    const friend = new URLSearchParams(window.location.search).get("friend");
+    if (!friend) return;
+    this.notifiedBy = Number(friend);
+    window.history.replaceState(window.history.state, "", "/");
+  }
+
+  /** An open request shows itself; one that ran out needs a word. */
+  private answerNotification(): void {
+    const friend = this.notifiedBy;
+    this.notifiedBy = null;
+    if (friend === null || this.lobby.inviteFor(friend)) return;
+    if (this.chat.state.room || this.lobby.state.roomElsewhere) return;
+    this.toast.show("That request has ended.");
   }
 
   private loadFriends(): void {

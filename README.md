@@ -39,15 +39,20 @@ you can't search for people here by name.
 | <img src="docs/screenshots/react.png" width="240" alt="Emoji reactions with Reply and Copy"> | <img src="docs/screenshots/end.png" width="240" alt="Box asking whether to end the chat"> |
 
 Ending the chat deletes every message for both of you. You stay friends, so you can chat again
-any time you're both online.
+any time.
 
 ## Questions
 
 **Can I message someone who is offline?**
-No. You both need the site open. Agree on a time before you end a chat.
+You can ask them to chat if they turned on notifications. They get one that says you want to chat
+and have 10 minutes to answer. Messages only work once you're both in the chat.
 
 **Will my phone notify me?**
-No. Invites only show up while the site is open.
+Yes, if you turn on "Notifications" on the Friends page and your browser allows it. You're told when
+a friend wants to chat. On iPhone, add the site to your home screen first and open it from there.
+
+**Can friends see when I was last online?**
+Yes, friends you accepted can. Nobody else can.
 
 **What if I lock my phone, close the page or lose my connection?**
 Come back and the chat is still there, with anything they wrote meanwhile. It waits 10 minutes if

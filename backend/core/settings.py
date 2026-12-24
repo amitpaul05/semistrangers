@@ -177,6 +177,9 @@ PRESENCE_OFFLINE_GRACE_SECONDS = 3
 
 # ── Chat ──────────────────────────────────────────────────────────────────────
 CHAT_INVITE_SECONDS = 30
+# Someone who gets a notification needs time to notice it. It is also how long the
+# next notification about the same friend has to wait.
+CHAT_AWAY_INVITE_SECONDS = 600
 CHAT_MESSAGE_MAX_LENGTH = 500
 CHAT_HISTORY_SIZE = 50
 CHAT_ROOM_TTL_SECONDS = 900

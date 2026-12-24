@@ -2,6 +2,7 @@ from django.conf import settings
 
 from chat.exceptions import ChatError
 from chat.serializers import FriendFrameSerializer
+from chat.services import ChatNotifier
 from core.realtime import Groups
 
 from .base import FrameHandler
@@ -49,32 +50,48 @@ class InviteHandler(FriendFrameHandler):
 
     OFFLINE_MESSAGE = "They just went offline."
     PENDING_MESSAGE = "You already asked. Give them a moment."
+    NOTIFIED_MESSAGE = "They already got a notification. Try again in a few minutes."
+    UNREACHABLE_MESSAGE = "They can't be notified right now."
 
     async def handle_friend(self, consumer, friendship_id, friend_id) -> None:
         # Both asked at the same time: that already is a yes from each side.
         if await consumer.invites.seconds_left(friendship_id, inviter_id=friend_id):
             await self.open_room(consumer, friendship_id, friend_id)
             return
-        if not await consumer.presence.is_online(friend_id):
+        notifier = ChatNotifier(friendship_id, recipient_id=friend_id)
+        is_away = not await consumer.presence.is_online(friend_id)
+        if is_away and not await notifier.can_reach():
             raise ChatError(self.OFFLINE_MESSAGE)
         for user_id in (consumer.user.pk, friend_id):
             if await consumer.rooms.active_for(user_id):
                 raise ChatError(consumer.rooms.BUSY_MESSAGE)
+
+        seconds = settings.CHAT_AWAY_INVITE_SECONDS if is_away else settings.CHAT_INVITE_SECONDS
         if not await consumer.invites.create(
-            friendship_id, consumer.user.pk, consumer.channel_name
+            friendship_id, consumer.user.pk, consumer.channel_name, seconds
         ):
             raise ChatError(self.PENDING_MESSAGE)
+        if is_away:
+            await self._notify(consumer, notifier, friendship_id)
 
         await consumer.channel_layer.group_send(
-            Groups.lobby(friend_id), {"type": "invite.received", "friend": friendship_id}
+            Groups.lobby(friend_id),
+            {"type": "invite.received", "friend": friendship_id, "expires_in": seconds},
         )
         await consumer.send_json(
-            {
-                "type": "invite_sent",
-                "friend": friendship_id,
-                "expires_in": settings.CHAT_INVITE_SECONDS,
-            }
+            {"type": "invite_sent", "friend": friendship_id, "expires_in": seconds}
         )
+
+    async def _notify(self, consumer, notifier: ChatNotifier, friendship_id: int) -> None:
+        """An invite nobody hears about is worse than none, so it goes when this fails."""
+        inviter_id = consumer.user.pk
+        if not await consumer.invites.claim_notification(friendship_id, inviter_id):
+            await consumer.invites.withdraw(friendship_id, inviter_id)
+            raise ChatError(self.NOTIFIED_MESSAGE)
+        if not await notifier.wants_to_chat():
+            await consumer.invites.withdraw(friendship_id, inviter_id)
+            await consumer.invites.release_notification(friendship_id, inviter_id)
+            raise ChatError(self.UNREACHABLE_MESSAGE)
 
 
 class AcceptHandler(FriendFrameHandler):

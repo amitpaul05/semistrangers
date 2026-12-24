@@ -44,7 +44,7 @@ class PresenceConsumer(LiveConsumer):
             {
                 "type": "hello",
                 "online": await self._online(friends),
-                "invites": await self.invites.incoming(friends),
+                "invites": await self.invites.pending(self.user.pk, friends),
                 "room": room
                 and {
                     "id": room.id,
@@ -89,7 +89,7 @@ class PresenceConsumer(LiveConsumer):
             {
                 "type": "invite",
                 "friend": event["friend"],
-                "expires_in": settings.CHAT_INVITE_SECONDS,
+                "expires_in": event["expires_in"],
             }
         )
 

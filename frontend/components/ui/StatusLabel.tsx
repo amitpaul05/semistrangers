@@ -23,7 +23,7 @@ export function StatusLabel({
           online ? "bg-online" : "bg-sill"
         }`}
       />
-      <span className="truncate">
+      <span className="line-clamp-2">
         <span className={online ? "text-online" : undefined}>{online ? "Online" : reconnecting ? "Reconnecting" : away}</span>
         {children}
       </span>
