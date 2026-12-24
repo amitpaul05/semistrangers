@@ -20,14 +20,14 @@ class RoomScripts:
     """
 
     # KEYS: room, invite, active(inviter), active(guest)
-    # ARGV: room id, ttl, friendship, inviter, guest, join deadline
+    # ARGV: room id, ttl, friendship, inviter, guest, inviter's and guest's join deadline
     OPEN = """
     local inviter_channel = redis.call('GET', KEYS[2])
     if not inviter_channel then return {'expired', ''} end
     redis.call('DEL', KEYS[2])
     if redis.call('EXISTS', KEYS[3], KEYS[4]) > 0 then return {'busy', ''} end
     redis.call('HSET', KEYS[1], 'friendship', ARGV[3], 'first', ARGV[4], 'second', ARGV[5],
-        'away:' .. ARGV[4], ARGV[6], 'away:' .. ARGV[5], ARGV[6])
+        'away:' .. ARGV[4], ARGV[6], 'away:' .. ARGV[5], ARGV[7])
     redis.call('SET', KEYS[3], ARGV[1])
     redis.call('SET', KEYS[4], ARGV[1])
     for index = 1, 4 do

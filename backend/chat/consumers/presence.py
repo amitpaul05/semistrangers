@@ -107,7 +107,12 @@ class PresenceConsumer(LiveConsumer):
 
     async def room_opened(self, event):
         await self.send_json(
-            {"type": "room", "id": event["room"], "friend": event["friend"]}
+            {
+                "type": "room",
+                "id": event["room"],
+                "friend": event["friend"],
+                "notified": event.get("notified", False),
+            }
         )
 
     async def room_closed(self, event):

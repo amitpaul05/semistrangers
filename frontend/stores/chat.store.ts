@@ -110,7 +110,10 @@ export class ChatStore extends LiveStore<ChatState> {
       this.stopTyping();
       this.set({ partnerAway: true });
     },
-    back: () => this.set({ partnerAway: false }),
+    back: () => {
+      const { room } = this.state;
+      this.set({ partnerAway: false, room: room && { ...room, notified: false } });
+    },
     ended: ({ reason, mine }: { reason: string; mine: boolean }) =>
       this.finish(reason === "disconnected" ? "disconnected" : mine ? "me" : "them"),
   };

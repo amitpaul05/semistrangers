@@ -37,8 +37,8 @@ export function FriendRow({ friend, onSelect }: FriendRowProps) {
     return (
       <StatusLabel
         online={isOnline}
-        reconnecting={reconnecting}
-        away={LastOnline.describe(friend.last_online, now)}
+        reconnecting={reconnecting && !room.notified}
+        away={reconnecting ? "Waiting for them" : LastOnline.describe(friend.last_online, now)}
       >
         {friend.nickname && ` · ${friend.display_name}`}
       </StatusLabel>

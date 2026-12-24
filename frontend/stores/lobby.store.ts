@@ -10,6 +10,8 @@ export interface Invite {
 export interface OpenRoom {
   id: string;
   friend: number;
+  /** The other person was away, and got a notification that the chat is open. */
+  notified?: boolean;
 }
 
 interface LobbyState {

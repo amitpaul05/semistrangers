@@ -179,6 +179,38 @@ class TestInvites(ChatTestCase):
             assert "already got a notification" in (await alex.receive_until("error"))["message"]
             assert len(push_service.sent) == 1
 
+            async with self.lobby(mitu_api) as mitu:
+                await mitu.receive_until("hello")
+                await alex.send(type="invite", friend=friendship.pk)
+                await mitu.receive_until("invite")
+                await sync_to_async(self.allow_notifications)(alex_api, "laptop")
+                await alex.close()
+                await mitu.send(type="accept", friend=friendship.pk)
+
+                room = await mitu.receive_until("room")
+                assert room["notified"] is True
+                assert push_service.sent[-1]["title"] == "Mitu is ready to chat"
+                assert push_service.sent[-1]["ttl"] == 120
+                async with self.chat(mitu_api, room["id"]) as chat:
+                    assert (await chat.receive_until("hello"))["away"] is True
+                    async with self.lobby(alex_api) as back:
+                        hello = await back.receive_until("hello")
+                        assert hello["room"]["id"] == room["id"]
+                    await chat.send(type="end")
+                    await chat.receive_until("ended")
+
+            async with self.lobby(alex_api) as alex:
+                async with self.lobby(mitu_api) as mitu:
+                    await alex.receive_until("presence")
+                    await alex.send(type="invite", friend=friendship.pk)
+                    await mitu.receive_until("invite")
+                    await sync_to_async(alex_api.delete)(self.PUSH_DEVICE_URL)
+                    await alex.close()
+                    await mitu.send(type="accept", friend=friendship.pk)
+                    assert "not here" in (await mitu.receive_until("error"))["message"]
+
+        async with self.lobby(alex_api) as alex:
+            await alex.receive_until("hello")
             await RedisConnection.get().delete(ChatKeys.notified(friendship.pk, friendship.requester_id))
             push_service.status = 410
             await alex.send(type="invite", friend=friendship.pk)

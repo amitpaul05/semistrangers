@@ -1,3 +1,5 @@
+import asyncio
+
 from django.conf import settings
 
 from chat.exceptions import ChatError
@@ -23,6 +25,7 @@ class FriendFrameHandler(FrameHandler):
     """Frames about one friend, who is named by the id of the friendship."""
 
     NOT_FRIENDS_MESSAGE = "You're not friends any more."
+    GONE_MESSAGE = "They're not here any more."
 
     serializer_class = FriendFrameSerializer
 
@@ -35,17 +38,49 @@ class FriendFrameHandler(FrameHandler):
     async def handle_friend(self, consumer, friendship_id: int, friend_id: int) -> None:
         raise NotImplementedError
 
-    @staticmethod
-    async def open_room(consumer, friendship_id: int, friend_id: int) -> None:
+    @classmethod
+    async def open_room(cls, consumer, friendship_id: int, friend_id: int) -> None:
+        notifier = ChatNotifier(friendship_id, recipient_id=friend_id)
+        is_watching = await consumer.presence.is_watching(friend_id)
+        should_notify = not is_watching and await notifier.can_reach()
+        if not should_notify and not await cls._is_here(consumer, friend_id):
+            await cls._give_up(consumer, friendship_id, friend_id)
+
         room_id, inviter_channel = await consumer.rooms.open(
-            friendship_id, inviter_id=friend_id, guest_id=consumer.user.pk
+            friendship_id,
+            inviter_id=friend_id,
+            guest_id=consumer.user.pk,
+            inviter_wait=(
+                settings.CHAT_NOTIFIED_GRACE_SECONDS
+                if should_notify
+                else settings.CHAT_JOIN_GRACE_SECONDS
+            ),
         )
+        notified = should_notify and await notifier.is_ready()
+        if should_notify and not notified and not await cls._is_here(consumer, friend_id):
+            await consumer.rooms.end(room_id)
+            await cls._give_up(consumer, friendship_id, friend_id)
+
         event = {"type": "room.opened", "room": room_id, "friend": friendship_id}
         # Only the tabs that took part open the chat; the others just drop the invite.
         inviter_tab = await consumer.presence.live_channel(friend_id, inviter_channel)
         await consumer.channel_layer.send(inviter_tab, event)
-        await FriendFrameHandler.close_invite(consumer, friendship_id, friend_id, "accepted")
-        await consumer.room_opened(event)
+        await cls.close_invite(consumer, friendship_id, friend_id, "accepted")
+        await consumer.room_opened({**event, "notified": notified})
+
+    @staticmethod
+    async def _is_here(consumer, friend_id: int) -> bool:
+        if await consumer.presence.is_online(friend_id):
+            return True
+        # They may just be refreshing the page.
+        await asyncio.sleep(settings.PRESENCE_OFFLINE_GRACE_SECONDS)
+        return await consumer.presence.is_online(friend_id)
+
+    @classmethod
+    async def _give_up(cls, consumer, friendship_id: int, friend_id: int) -> None:
+        await consumer.invites.withdraw(friendship_id, inviter_id=friend_id)
+        await cls.close_invite(consumer, friendship_id, friend_id, "gone")
+        raise ChatError(cls.GONE_MESSAGE)
 
     @staticmethod
     async def close_invite(consumer, friendship_id: int, friend_id: int, reason: str) -> None:

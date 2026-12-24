@@ -186,6 +186,8 @@ CHAT_ROOM_TTL_SECONDS = 900
 CHAT_ROOM_REFRESH_SECONDS = 60
 # How long a room waits for someone who is not connected.
 CHAT_JOIN_GRACE_SECONDS = 30
+# The same for someone who first has to open a notification.
+CHAT_NOTIFIED_GRACE_SECONDS = 120
 CHAT_CLOSED_GRACE_SECONDS = 30
 CHAT_LOST_GRACE_SECONDS = 120
 CHAT_BACKGROUND_GRACE_SECONDS = 600

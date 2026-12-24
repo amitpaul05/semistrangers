@@ -26,7 +26,7 @@ const belongTogether = (first: Message | undefined, second: Message | undefined)
   second.sent_at - first.sent_at < GROUP_WITHIN_MS;
 
 export function MessageList({ name, onSelect }: MessageListProps) {
-  const { messages, ready, partnerAway, partnerTyping, ending } = useStore(stores.chat);
+  const { room, messages, ready, partnerAway, partnerTyping, ending } = useStore(stores.chat);
   const lastMine = messages.findLast(({ mine }) => mine);
 
   return (
@@ -57,7 +57,7 @@ export function MessageList({ name, onSelect }: MessageListProps) {
             </AnimatePresence>
           </ol>
           {lastMine && !ending && <MessageStatus message={lastMine} />}
-          {partnerAway && !ending && <PartnerNote name={name} />}
+          {partnerAway && !ending && <PartnerNote name={name} notified={room?.notified} />}
           <AnimatePresence>{partnerTyping && <TypingBubble key="typing" />}</AnimatePresence>
         </>
       )}
