@@ -1,3 +1,7 @@
+import os
+import subprocess
+import sys
+
 import pytest
 from django.core.management import call_command
 from rest_framework.test import APIClient
@@ -160,3 +164,20 @@ class TestAdmin(ApiTestCase):
 class TestMigrations:
     def test_models_have_no_missing_migrations(self):
         call_command("makemigrations", "--check", "--dry-run")
+
+
+class TestSecretKey:
+    @pytest.mark.parametrize(
+        ("secret_key", "starts"),
+        [("", False), ("django-insecure-change-me-in-production", False), ("private", True)],
+    )
+    def test_production_needs_a_private_key(self, secret_key, starts):
+        result = subprocess.run(
+            [sys.executable, "-c", "import core.settings"],
+            env={**os.environ, "DEBUG": "False", "SECRET_KEY": secret_key},
+            capture_output=True,
+            text=True,
+        )
+
+        assert (result.returncode == 0) is starts
+        assert starts or "Set a private SECRET_KEY" in result.stderr
