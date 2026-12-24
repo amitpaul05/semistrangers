@@ -25,6 +25,7 @@ export abstract class LiveStore<State extends { connected: boolean }> extends St
         if (code === CLOSE_CODE.unauthenticated) this.onLoggedOut();
         else this.onRefused(code);
       },
+      onLeaving: () => this.onLeaving(),
     });
     this.socket.start();
   }
@@ -40,4 +41,6 @@ export abstract class LiveStore<State extends { connected: boolean }> extends St
   }
 
   protected abstract onRefused(code: number): void;
+
+  protected onLeaving(): void {}
 }
