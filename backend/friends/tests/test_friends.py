@@ -1,4 +1,5 @@
 import pytest
+from django.utils import timezone
 
 from accounts.models import User
 from accounts.tests.factories import PASSWORD, UserFactory
@@ -14,6 +15,7 @@ FRIENDS_URL = "/backend/api/friends/"
 @pytest.mark.django_db(transaction=True)
 class TestFriendRequests(ApiTestCase):
     def test_a_code_becomes_a_friendship_only_after_accepting(self, alex, mitu):
+        User.objects.update(last_online=timezone.now())
         sloppy_code = alex.friend_code.replace("-", "").lower()
 
         request = self.client_for(mitu).post(FRIENDS_URL, {"friend_code": sloppy_code})
@@ -25,9 +27,13 @@ class TestFriendRequests(ApiTestCase):
 
         (incoming,) = self.client_for(alex).get(FRIENDS_URL).data
         assert (incoming["direction"], incoming["display_name"]) == ("incoming", "Mitu")
+        assert incoming["last_online"] is None
+        assert request.data["last_online"] is None
 
         assert self.client_for(alex).post(url).data["status"] == "ACCEPTED"
-        assert self.client_for(mitu).get(FRIENDS_URL).data[0]["status"] == "ACCEPTED"
+        (friend,) = self.client_for(mitu).get(FRIENDS_URL).data
+        assert friend["status"] == "ACCEPTED"
+        assert friend["last_online"]
 
     def test_asking_each_other_makes_friends_at_once(self, alex, mitu):
         self.client_for(mitu).post(FRIENDS_URL, {"friend_code": alex.friend_code})

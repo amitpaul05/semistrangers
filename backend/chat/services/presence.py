@@ -1,8 +1,11 @@
 import time
 from collections.abc import Iterable
 
+from channels.db import database_sync_to_async
 from django.conf import settings
+from django.utils import timezone
 
+from accounts.models import User
 from chat.redis import ChatKeys, RedisConnection
 
 
@@ -39,6 +42,13 @@ class PresenceService:
                 pipe.zcount(ChatKeys.presence(user_id), time.time(), "+inf")
             counts = await pipe.execute()
         return {user_id for user_id, count in zip(user_ids, counts) if count}
+
+    @database_sync_to_async
+    def record_last_online(self, user_id: int) -> str:
+        """Kept in Postgres, because Redis forgets everything on a restart."""
+        now = timezone.now()
+        User.objects.filter(pk=user_id).update(last_online=now)
+        return now.isoformat()
 
     async def live_channel(self, user_id: int, preferred: str) -> str:
         """The preferred tab, or the newest one when that tab has since been closed."""

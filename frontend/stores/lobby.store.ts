@@ -26,6 +26,7 @@ interface LobbyEvents {
   /** The chat this window already shows. */
   currentRoomId: () => string | undefined;
   onFriendsChanged: () => void;
+  onFriendSeen: (friend: number, lastOnline: string) => void;
   onNotice: (message: string) => void;
 }
 
@@ -58,12 +59,19 @@ export class LobbyStore extends LiveStore<LobbyState> {
       });
       frame.invites.forEach((invite) => this.handlers.invite(invite));
       if (frame.room && !frame.room.elsewhere) this.events.onRoom(frame.room);
+      // Whoever came or went while we were disconnected was never announced to us.
+      this.events.onFriendsChanged();
     },
-    presence: ({ friend, online }: FriendFrame & { online: boolean }) => {
+    presence: ({
+      friend,
+      online,
+      last_online,
+    }: FriendFrame & { online: boolean; last_online: string }) => {
       const next = new Set(this.state.online);
       if (online) next.add(friend);
       else next.delete(friend);
       this.set({ online: next });
+      this.events.onFriendSeen(friend, last_online);
     },
     friends_changed: ({ online }: { online: number[] }) => {
       this.set({ online: new Set(online) });

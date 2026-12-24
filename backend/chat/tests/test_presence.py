@@ -24,7 +24,10 @@ class TestPresence(ChatTestCase):
                 # Longer than any Redis read timeout: a quiet socket has to stay open.
                 assert await alex.is_silent(seconds=6)
 
-            assert (await alex.receive_until("presence"))["online"] is False
+            left = await alex.receive_until("presence")
+            assert left["online"] is False
+            (mitu,) = (await sync_to_async(alex_api.get)("/backend/api/friends/")).data
+            assert mitu["last_online"].isoformat() == left["last_online"]
 
             async with self.lobby(mitu_api) as phone:
                 assert (await alex.receive_until("presence"))["online"] is True

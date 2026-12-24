@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/Button";
 import { Countdown } from "@/components/ui/Countdown";
 import { FriendWindow } from "@/components/ui/FriendWindow";
 import { StatusLabel } from "@/components/ui/StatusLabel";
+import { useNow } from "@/hooks/useNow";
 import { useStore } from "@/hooks/useStore";
+import { LastOnline } from "@/lib/last-online";
 import { SPRING } from "@/lib/motion";
 import type { Friend } from "@/services/friend.service";
 import { stores } from "@/stores";
@@ -19,6 +21,7 @@ interface FriendRowProps {
 
 export function FriendRow({ friend, onSelect }: FriendRowProps) {
   const { online, invites } = useStore(stores.lobby);
+  const now = useNow();
   const { room, partnerAway, ending } = useStore(stores.chat);
   const chatting = !!room && !ending;
   const isPartner = chatting && room.friend === friend.id;
@@ -32,7 +35,11 @@ export function FriendRow({ friend, onSelect }: FriendRowProps) {
     // Two friends can share a name, so the code helps to tell a request apart.
     if (friend.status === "PENDING") return friend.friend_code;
     return (
-      <StatusLabel online={isOnline} reconnecting={reconnecting}>
+      <StatusLabel
+        online={isOnline}
+        reconnecting={reconnecting}
+        away={LastOnline.describe(friend.last_online, now)}
+      >
         {friend.nickname && ` · ${friend.display_name}`}
       </StatusLabel>
     );

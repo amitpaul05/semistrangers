@@ -32,6 +32,14 @@ export class FriendsStore extends Store<FriendsState> {
     this.set({ loaded: true, list, blocked });
   }
 
+  seen(id: number, lastOnline: string): void {
+    this.set({
+      list: this.state.list.map((friend) =>
+        friend.id === id ? { ...friend, last_online: lastOnline } : friend,
+      ),
+    });
+  }
+
   clear(): void {
     this.set(FriendsStore.BLANK);
   }

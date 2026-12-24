@@ -54,21 +54,30 @@ class PresenceConsumer(LiveConsumer):
             }
         )
         if not was_online:
-            await self._announce(online=True, friends=friends)
+            last_online = await self.presence.record_last_online(self.user.pk)
+            await self._announce(online=True, last_online=last_online, friends=friends)
         return True
 
     async def on_close(self) -> None:
         await self.presence.disconnect(self.user.pk, self.channel_name)
+        last_online = await self.presence.record_last_online(self.user.pk)
         await asyncio.sleep(settings.PRESENCE_OFFLINE_GRACE_SECONDS)
         if not await self.presence.is_online(self.user.pk):
-            await self._announce(online=False, friends=await self.friends.all())
+            await self._announce(
+                online=False, last_online=last_online, friends=await self.friends.all()
+            )
 
     async def refresh(self) -> None:
         await self.presence.connect(self.user.pk, self.channel_name)
 
     async def friend_presence(self, event):
         await self.send_json(
-            {"type": "presence", "friend": event["friend"], "online": event["online"]}
+            {
+                "type": "presence",
+                "friend": event["friend"],
+                "online": event["online"],
+                "last_online": event["last_online"],
+            }
         )
 
     async def friends_changed(self, event):
@@ -101,9 +110,14 @@ class PresenceConsumer(LiveConsumer):
         online = await self.presence.online_among(friends.values())
         return [friendship for friendship, friend in friends.items() if friend in online]
 
-    async def _announce(self, online: bool, friends: dict[int, int]) -> None:
+    async def _announce(self, online: bool, last_online: str, friends: dict[int, int]) -> None:
         for friendship_id, friend_id in friends.items():
             await self.channel_layer.group_send(
                 Groups.lobby(friend_id),
-                {"type": "friend.presence", "friend": friendship_id, "online": online},
+                {
+                    "type": "friend.presence",
+                    "friend": friendship_id,
+                    "online": online,
+                    "last_online": last_online,
+                },
             )

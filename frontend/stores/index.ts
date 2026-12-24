@@ -15,6 +15,7 @@ class AppStores {
     onRoom: (room) => this.chat.open(room),
     currentRoomId: () => this.chat.state.room?.id,
     onFriendsChanged: () => this.loadFriends(),
+    onFriendSeen: (friend, lastOnline) => this.friends.seen(friend, lastOnline),
     onNotice: (message) => this.toast.show(message),
   });
 
