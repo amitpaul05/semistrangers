@@ -13,6 +13,7 @@ class FriendshipSerializer(serializers.ModelSerializer):
     friend_code = serializers.SerializerMethodField()
     nickname = serializers.SerializerMethodField()
     last_online = serializers.SerializerMethodField()
+    reachable = serializers.SerializerMethodField()
 
     class Meta:
         model = Friendship
@@ -24,6 +25,7 @@ class FriendshipSerializer(serializers.ModelSerializer):
             "friend_code",
             "nickname",
             "last_online",
+            "reachable",
         )
         read_only_fields = fields
 
@@ -48,6 +50,12 @@ class FriendshipSerializer(serializers.ModelSerializer):
         if friendship.status != Friendship.Status.ACCEPTED:
             return None
         return friendship.other(self.viewer).last_online
+
+    def get_reachable(self, friendship) -> bool:
+        """Whether a chat request can be sent to them as a notification."""
+        if friendship.status != Friendship.Status.ACCEPTED:
+            return False
+        return bool(friendship.other(self.viewer).push_devices.all())
 
 
 class FriendRequestSerializer(serializers.Serializer):
