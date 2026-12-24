@@ -1,6 +1,7 @@
 import { ChatStore } from "./chat.store";
 import { FriendsStore } from "./friends.store";
 import { LobbyStore } from "./lobby.store";
+import { NotificationsStore } from "./notifications.store";
 import { SessionStore } from "./session.store";
 import { ToastStore } from "./toast.store";
 
@@ -9,6 +10,7 @@ class AppStores {
   readonly toast = new ToastStore();
   readonly session = new SessionStore();
   readonly friends = new FriendsStore();
+  readonly notifications = new NotificationsStore((message) => this.toast.show(message));
   readonly chat = new ChatStore(this.session.refresh);
   readonly lobby = new LobbyStore({
     onLoggedOut: this.session.refresh,
@@ -34,10 +36,12 @@ class AppStores {
     if (username) {
       this.loadFriends();
       this.lobby.open();
+      this.notifications.open();
     } else {
       this.chat.close();
       this.lobby.close();
       this.friends.clear();
+      this.notifications.close();
     }
   }
 

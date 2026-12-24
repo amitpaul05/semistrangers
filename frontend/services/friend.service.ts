@@ -9,6 +9,8 @@ export interface Friend {
   nickname: string;
   /** Null until we know, and always null before the request is accepted. */
   last_online: string | null;
+  /** They allow notifications, so they can be asked to chat while offline. */
+  reachable: boolean;
 }
 
 export interface BlockedPerson {
