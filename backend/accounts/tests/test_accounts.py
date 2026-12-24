@@ -1,6 +1,7 @@
 import os
 import subprocess
 import sys
+from io import StringIO
 
 import pytest
 from django.conf import settings
@@ -14,10 +15,12 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from rest_framework.test import APIClient
 
+from accounts.management.commands import rotate_secret_key
 from accounts.models import User
 from accounts.services import SessionService
 from accounts.throttles import LoginUsernameThrottle
 from core.testing import ApiTestCase
+from friends.tests.factories import FriendshipFactory
 
 from .factories import PASSWORD, UserFactory
 
@@ -257,7 +260,7 @@ class TestExistingData(ApiTestCase):
         assert LogEntry.objects.get().object_repr == f"user {alex.pk}"
 
 
-class TestSecretKey:
+class TestSecretKey(ApiTestCase):
     @pytest.mark.parametrize(
         ("secret_key", "starts"),
         [("", False), ("django-insecure-change-me-in-production", False), ("private", True)],
@@ -272,3 +275,24 @@ class TestSecretKey:
 
         assert (result.returncode == 0) is starts
         assert starts or "Set a private SECRET_KEY" in result.stderr
+
+    @pytest.mark.django_db(transaction=True)
+    def test_personal_data_moves_to_a_new_key(self, settings, monkeypatch, alex, mitu):
+        FriendshipFactory(requester=alex, addressee=mitu, requester_nickname="Mitu from Dhaka")
+        old_key, settings.SECRET_KEY = settings.SECRET_KEY, "a-new-private-key"
+
+        def rotate(typed_key):
+            monkeypatch.setattr(f"{rotate_secret_key.__name__}.getpass", lambda _: typed_key)
+            output = StringIO()
+            call_command("rotate_secret_key", stdout=output)
+            return [int(line.split(": ")[1]) for line in output.getvalue().splitlines()[:3]]
+
+        assert rotate("not-the-old-key") == [0, 0, 5]
+        assert rotate(old_key) == [5, 0, 0]
+        assert rotate(old_key) == [0, 5, 0]
+
+        api = APIClient()
+        login = {"username": alex.username, "password": PASSWORD}
+        assert api.post(f"{ACCOUNTS_URL}login/", login).status_code == 200
+        (friend,) = api.get("/backend/api/friends/").data
+        assert (friend["display_name"], friend["nickname"]) == ("Mitu", "Mitu from Dhaka")
