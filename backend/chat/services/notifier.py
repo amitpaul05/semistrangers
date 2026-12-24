@@ -28,6 +28,11 @@ class ChatNotifier:
             "{name} is ready to chat", f"You have {seconds // 60} minutes to join.", seconds
         )
 
+    async def cannot_chat(self) -> bool:
+        return await self._send(
+            "{name} can't chat right now", "Maybe later.", settings.CHAT_ANSWER_SECONDS
+        )
+
     async def _send(self, title: str, body: str, seconds: int) -> bool:
         payload = {
             "title": title.format(name=await self._friend_name()),

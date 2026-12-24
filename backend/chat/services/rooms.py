@@ -8,6 +8,8 @@ from django.conf import settings
 from chat.exceptions import ChatError
 from chat.redis import ChatKeys, RedisConnection, RoomScripts
 
+from .invites import InviteService
+
 
 @dataclass(frozen=True)
 class Room:
@@ -56,7 +58,7 @@ class ChatRoomService:
         """Turn an invite into a room and return its id and the inviter's tab."""
         room_id = str(uuid.uuid4())
         now = time.time()
-        outcome, inviter_channel = await self.redis.eval(
+        outcome, invite = await self.redis.eval(
             RoomScripts.OPEN,
             4,
             ChatKeys.room(room_id),
@@ -75,7 +77,7 @@ class ChatRoomService:
             raise ChatError(self.EXPIRED_MESSAGE)
         if outcome == "busy":
             raise ChatError(self.BUSY_MESSAGE)
-        return room_id, inviter_channel
+        return room_id, InviteService.channel_of(invite)
 
     async def get(self, room_id: str) -> Room | None:
         fields = await self.redis.hgetall(ChatKeys.room(room_id))

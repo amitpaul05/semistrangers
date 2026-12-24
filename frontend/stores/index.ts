@@ -60,11 +60,11 @@ class AppStores {
     window.history.replaceState(window.history.state, "", "/");
   }
 
-  /** An open request shows itself; one that ran out needs a word. */
+  /** An open request or an answer shows itself; a request that ran out needs a word. */
   private answerNotification(): void {
     const friend = this.notifiedBy;
     this.notifiedBy = null;
-    if (friend === null || this.lobby.inviteFor(friend)) return;
+    if (friend === null || this.lobby.inviteFor(friend) || this.lobby.answerFrom(friend)) return;
     if (this.chat.state.room || this.lobby.state.roomElsewhere) return;
     this.toast.show("That request has ended.");
   }
