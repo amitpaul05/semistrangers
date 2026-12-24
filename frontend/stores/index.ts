@@ -14,7 +14,11 @@ class AppStores {
   readonly chat = new ChatStore(this.session.refresh);
   readonly lobby = new LobbyStore({
     onLoggedOut: this.session.refresh,
-    onRoom: (room) => this.chat.open(room),
+    onRoom: (room) => {
+      this.notifications.dismiss(room.friend);
+      this.chat.open(room);
+    },
+    onInviteOver: (friend) => this.notifications.dismiss(friend),
     currentRoomId: () => this.chat.state.room?.id,
     onFriendsChanged: () => this.loadFriends(),
     onFriendSeen: (friend, lastOnline) => this.friends.seen(friend, lastOnline),

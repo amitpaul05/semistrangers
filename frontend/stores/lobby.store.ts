@@ -29,6 +29,7 @@ interface LobbyEvents {
   currentRoomId: () => string | undefined;
   onFriendsChanged: () => void;
   onFriendSeen: (friend: number, lastOnline: string) => void;
+  onInviteOver: (friend: number) => void;
   onNotice: (message: string) => void;
   /** The server has said what is going on. */
   onReady: () => void;
@@ -152,7 +153,7 @@ export class LobbyStore extends LiveStore<LobbyState> {
 
   protected onRefused(): void {}
 
-  /** Someone who is not looking gets a notification instead. */
+  /** Someone who asked and then looked away is notified once the chat opens. */
   private readonly reportVisibility = (): void => {
     this.send({ type: "background", on: document.hidden });
   };
@@ -169,6 +170,7 @@ export class LobbyStore extends LiveStore<LobbyState> {
 
   private dropInvite(friend: number): void {
     this.set({ invites: this.state.invites.filter((invite) => invite.friend !== friend) });
+    this.events.onInviteOver(friend);
   }
 
   private scheduleExpiry(): void {

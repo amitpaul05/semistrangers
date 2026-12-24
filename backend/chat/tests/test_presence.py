@@ -90,17 +90,17 @@ class TestInvites(ChatTestCase):
             assert (await alex.receive_until("invite_sent"))["expires_in"] == 30
             await alex.send(type="cancel", friend=friendship.pk)
 
-            # With one tab in view, nobody needs a notification.
+            # Someone looking at the site gets the notification too, once.
             await sync_to_async(self.allow_notifications)(mitu_api)
             await self.hide(laptop, on=False)
             await alex.send(type="invite", friend=friendship.pk)
-            assert (await alex.receive_until("invite_sent"))["expires_in"] == 30
-            assert push_service.sent == []
+            assert (await alex.receive_until("invite_sent"))["expires_in"] == 600
+            assert len(await self.pushed(push_service)) == 1
             await alex.send(type="cancel", friend=friendship.pk)
 
             await self.hide(laptop)
             await alex.send(type="invite", friend=friendship.pk)
-            assert (await alex.receive_until("invite_sent"))["expires_in"] == 600
+            assert (await alex.receive_until("invite_sent"))["expires_in"] == 30
             assert len(push_service.sent) == 1
             await phone.receive_until("invite")
             await laptop.receive_until("invite")
@@ -165,7 +165,7 @@ class TestInvites(ChatTestCase):
             await sync_to_async(self.allow_notifications)(mitu_api)
             await alex.send(type="invite", friend=friendship.pk)
             assert (await alex.receive_until("invite_sent"))["expires_in"] == 600
-            assert push_service.sent == [
+            assert await self.pushed(push_service) == [
                 {
                     "title": "Alex wants to chat",
                     "body": "You have 10 minutes to answer.",

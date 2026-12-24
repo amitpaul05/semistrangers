@@ -53,6 +53,10 @@ export class NotificationsStore extends Store<NotificationsState> {
     await this.change(() => notifications.unregister(), "Couldn't turn off notifications. Try again.");
   }
 
+  dismiss(friend: number): void {
+    void notifications.dismiss(friend).catch(() => {});
+  }
+
   private async change(action: () => Promise<void>, failure: string): Promise<void> {
     if (this.state.busy) return;
     this.set({ busy: true });
