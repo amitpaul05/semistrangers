@@ -143,7 +143,10 @@ class TestInvites(ChatTestCase):
             assert await mitu.receive_until("room")
             assert await alex.receive_until("room")
 
-    async def test_declining_tells_the_inviter(self, alex_api, mitu_api, friendship):
+    async def test_declining_tells_the_inviter(
+        self, alex_api, mitu_api, friendship, push_service
+    ):
+        await sync_to_async(self.allow_notifications)(alex_api)
         async with self.lobby(mitu_api) as mitu, self.lobby(alex_api) as alex:
             await alex.receive_until("hello")
             await alex.send(type="invite", friend=friendship.pk)
@@ -153,6 +156,34 @@ class TestInvites(ChatTestCase):
             assert (await alex.receive_until("invite_closed"))["reason"] == "declined"
             await mitu.send(type="accept", friend=friendship.pk)
             assert (await mitu.receive_until("error"))["request"] == "accept"
+            assert push_service.sent == []
+
+            # Someone who asked and left gets a notification, and sees it when they return.
+            await alex.send(type="invite", friend=friendship.pk)
+            await mitu.receive_until("invite")
+            await self.hide(alex)
+            await mitu.send(type="decline", friend=friendship.pk)
+            assert await self.pushed(push_service) == [
+                {
+                    "title": "Mitu can't chat right now",
+                    "body": "Maybe later.",
+                    "friend": friendship.pk,
+                    "ttl": 600,
+                }
+            ]
+            async with self.lobby(alex_api) as back:
+                (answer,) = (await back.receive_until("hello"))["answers"]
+                assert (answer["friend"], answer["reason"]) == (friendship.pk, "declined")
+
+            # Asking again starts over, and a chat leaves nothing behind.
+            await alex.send(type="invite", friend=friendship.pk)
+            await mitu.receive_until("invite")
+            async with self.lobby(alex_api) as back:
+                assert (await back.receive_until("hello"))["answers"] == []
+            await mitu.send(type="accept", friend=friendship.pk)
+            await mitu.receive_until("room")
+            async with self.lobby(alex_api) as back:
+                assert (await back.receive_until("hello"))["answers"] == []
 
     async def test_an_invite_survives_a_refresh_and_then_expires(
         self, alex_api, mitu_api, friendship, settings
@@ -171,6 +202,10 @@ class TestInvites(ChatTestCase):
             await mitu.communicator.receive_nothing(3.2)
             await mitu.send(type="accept", friend=friendship.pk)
             assert (await mitu.receive_until("error"))["message"] == "That invite has expired."
+            for api, reasons in ((alex_api, ["unanswered"]), (mitu_api, [])):
+                async with self.lobby(api) as back:
+                    answers = (await back.receive_until("hello"))["answers"]
+                    assert [answer["reason"] for answer in answers] == reasons
 
     async def test_offline_friends_and_strangers_cannot_be_invited(
         self, alex_api, mitu_api, friendship, push_service

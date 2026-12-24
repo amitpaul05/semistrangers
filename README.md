@@ -49,7 +49,8 @@ and have 10 minutes to answer. Messages only work once you're both in the chat.
 
 **Will my phone notify me?**
 Yes, if you turn on "Notifications" on the Friends page and your browser allows it. You're told when
-a friend wants to chat. On iPhone, add the site to your home screen first and open it from there.
+a friend wants to chat, and when they can't chat after you asked and left. On iPhone, add the site to
+your home screen first and open it from there.
 
 **Can friends see when I was last online?**
 Yes, friends you accepted can. Nobody else can.

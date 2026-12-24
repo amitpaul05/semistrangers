@@ -57,6 +57,7 @@ class PresenceConsumer(LiveConsumer):
                 "type": "hello",
                 "online": await self._online(friends),
                 "invites": await self.invites.pending(self.user.pk, friends),
+                "answers": await self.invites.answers(self.user.pk, friends),
                 "room": room
                 and {
                     "id": room.id,

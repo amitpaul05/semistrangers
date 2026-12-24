@@ -59,6 +59,8 @@ class FriendFrameHandler(FrameHandler):
         if should_notify and not notified and not await cls._is_here(consumer, friend_id):
             await consumer.rooms.end(room_id)
             await cls._give_up(consumer, friendship_id, friend_id)
+        for user_id in (friend_id, consumer.user.pk):
+            await consumer.invites.forget_answer(friendship_id, inviter_id=user_id)
 
         event = {"type": "room.opened", "room": room_id, "friend": friendship_id}
         # Only the tabs that took part open the chat; the others just drop the invite.
@@ -166,8 +168,11 @@ class DeclineHandler(FriendFrameHandler):
     type = "decline"
 
     async def handle_friend(self, consumer, friendship_id, friend_id) -> None:
-        if await consumer.invites.withdraw(friendship_id, inviter_id=friend_id):
-            await self.close_invite(consumer, friendship_id, friend_id, "declined")
+        if not await consumer.invites.decline(friendship_id, inviter_id=friend_id):
+            return
+        await self.close_invite(consumer, friendship_id, friend_id, "declined")
+        if not await consumer.presence.is_watching(friend_id):
+            await ChatNotifier(friendship_id, recipient_id=friend_id).cannot_chat()
 
 
 class CancelHandler(FriendFrameHandler):

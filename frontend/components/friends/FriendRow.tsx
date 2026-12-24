@@ -14,6 +14,8 @@ import type { Friend } from "@/services/friend.service";
 import { stores } from "@/stores";
 import { FriendsStore } from "@/stores/friends.store";
 
+const ANSWER_LABELS = { declined: "Not right now", unanswered: "No answer" };
+
 interface FriendRowProps {
   friend: Friend;
   onSelect: () => void;
@@ -26,6 +28,7 @@ export function FriendRow({ friend, onSelect }: FriendRowProps) {
   const chatting = !!room && !ending;
   const isPartner = chatting && room.friend === friend.id;
   const invite = invites.find((candidate) => candidate.friend === friend.id);
+  const answer = stores.lobby.answerFrom(friend.id);
   const asking = invite?.direction === "outgoing";
   const reconnecting = isPartner && partnerAway;
   const isOnline = online.has(friend.id) && !reconnecting;
@@ -41,6 +44,7 @@ export function FriendRow({ friend, onSelect }: FriendRowProps) {
         away={reconnecting ? "Waiting for them" : LastOnline.describe(friend.last_online, now)}
       >
         {friend.nickname && ` · ${friend.display_name}`}
+        {answer && ` · ${ANSWER_LABELS[answer.reason]}`}
       </StatusLabel>
     );
   };

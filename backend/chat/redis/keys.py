@@ -19,6 +19,10 @@ class ChatKeys:
         return f"chat:invite:{friendship_id}:{inviter_id}"
 
     @staticmethod
+    def answer(friendship_id: int, inviter_id: int) -> str:
+        return f"chat:answer:{friendship_id}:{inviter_id}"
+
+    @staticmethod
     def notified(friendship_id: int, inviter_id: int) -> str:
         return f"chat:notified:{friendship_id}:{inviter_id}"
 
