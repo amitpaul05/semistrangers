@@ -78,13 +78,14 @@ class SocketClient:
         cookies = "; ".join(
             f"{name}={morsel.value}" for name, morsel in (api.cookies if api else {}).items()
         )
+        path, _, query = path.partition("?")
         self.is_gone = False
         self.communicator = ApplicationCommunicator(
             self._run,
             {
                 "type": "websocket",
                 "path": path,
-                "query_string": b"",
+                "query_string": query.encode(),
                 "headers": [(b"origin", origin.encode()), (b"cookie", cookies.encode())],
                 "subprotocols": [],
             },

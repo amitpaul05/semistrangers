@@ -11,14 +11,13 @@ from .base import FrameHandler
 
 
 class VisibilityHandler(FrameHandler):
-    """Tells whether this tab is in view, so an asker who left can be told the chat is open."""
+    """Tells whether this tab is in view, which is what being online means."""
 
     type = "background"
     serializer_class = BackgroundFrameSerializer
 
     async def handle(self, consumer, on) -> None:
-        consumer.is_watching = not on
-        await consumer.refresh()
+        await consumer.set_watching(not on)
 
 
 class FriendFrameHandler(FrameHandler):
@@ -41,8 +40,8 @@ class FriendFrameHandler(FrameHandler):
     @classmethod
     async def open_room(cls, consumer, friendship_id: int, friend_id: int) -> None:
         notifier = ChatNotifier(friendship_id, recipient_id=friend_id)
-        is_watching = await consumer.presence.is_watching(friend_id)
-        should_notify = not is_watching and await notifier.can_reach()
+        is_online = await consumer.presence.is_online(friend_id)
+        should_notify = not is_online and await notifier.can_reach()
         if not should_notify and not await cls._is_here(consumer, friend_id):
             await cls._give_up(consumer, friendship_id, friend_id)
 
@@ -70,11 +69,11 @@ class FriendFrameHandler(FrameHandler):
 
     @staticmethod
     async def _is_here(consumer, friend_id: int) -> bool:
-        if await consumer.presence.is_online(friend_id):
+        if await consumer.presence.is_connected(friend_id):
             return True
         # They may just be refreshing the page.
         await asyncio.sleep(settings.PRESENCE_OFFLINE_GRACE_SECONDS)
-        return await consumer.presence.is_online(friend_id)
+        return await consumer.presence.is_connected(friend_id)
 
     @classmethod
     async def _give_up(cls, consumer, friendship_id: int, friend_id: int) -> None:
@@ -111,15 +110,15 @@ class InviteHandler(FriendFrameHandler):
                 raise ChatError(consumer.rooms.BUSY_MESSAGE)
 
         notifier = ChatNotifier(friendship_id, recipient_id=friend_id)
-        is_online = await consumer.presence.is_online(friend_id)
+        is_connected = await consumer.presence.is_connected(friend_id)
         should_notify = await notifier.can_reach()
-        if not should_notify and not is_online:
+        if not should_notify and not is_connected:
             raise ChatError(self.OFFLINE_MESSAGE)
         if should_notify:
             should_notify = await consumer.invites.claim_notification(
                 friendship_id, consumer.user.pk
             )
-            if not should_notify and not is_online:
+            if not should_notify and not is_connected:
                 raise ChatError(self.NOTIFIED_MESSAGE)
 
         # The invite comes first: a friend who is here should not wait for the push service.
@@ -131,7 +130,7 @@ class InviteHandler(FriendFrameHandler):
         )
         if should_notify and not await notifier.wants_to_chat():
             await consumer.invites.release_notification(friendship_id, consumer.user.pk)
-            if not is_online:
+            if not is_connected:
                 await self._give_up_asking(consumer, friendship_id, friend_id)
 
     async def _create_invite(

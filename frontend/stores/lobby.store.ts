@@ -68,7 +68,7 @@ export class LobbyStore extends LiveStore<LobbyState> {
       // Whoever came or went while we were disconnected was never announced to us.
       this.events.onFriendsChanged();
       this.events.onReady();
-      if (document.hidden) this.reportVisibility();
+      this.reportVisibility();
     },
     presence: ({
       friend,
@@ -153,7 +153,7 @@ export class LobbyStore extends LiveStore<LobbyState> {
 
   protected onRefused(): void {}
 
-  /** Someone who asked and then looked away is notified once the chat opens. */
+  /** Friends see us online only while the site is on screen. */
   private readonly reportVisibility = (): void => {
     this.send({ type: "background", on: document.hidden });
   };

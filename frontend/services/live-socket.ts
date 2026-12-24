@@ -54,7 +54,8 @@ export class LiveSocket {
 
   private connect(): void {
     this.drop();
-    const socket = new WebSocket(api.socketUrl(this.options.path));
+    const query = document.hidden ? "?background=1" : "";
+    const socket = new WebSocket(api.socketUrl(this.options.path + query));
     this.socket = socket;
 
     socket.onmessage = ({ data }) => {

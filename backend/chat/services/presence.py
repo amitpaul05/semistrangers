@@ -10,8 +10,9 @@ from chat.redis import ChatKeys, RedisConnection
 
 
 class PresenceService:
-    """Someone is online while at least one of their tabs is connected.
+    """Someone is online while at least one of their tabs is in view.
 
+    Phones keep pages connected in the background, so a connection alone says little.
     Tabs carry their own expiry, so a crashed server cannot leave anyone online forever.
     """
 
@@ -19,10 +20,10 @@ class PresenceService:
         self.redis = RedisConnection.get()
 
     async def connect(self, user_id: int, channel: str, watching: bool = True) -> None:
-        online, visible = ChatKeys.presence(user_id), ChatKeys.watching(user_id)
+        connected, visible = ChatKeys.presence(user_id), ChatKeys.watching(user_id)
         now = time.time()
         async with self.redis.pipeline() as pipe:
-            for key in (online, visible):
+            for key in (connected, visible):
                 pipe.zremrangebyscore(key, "-inf", now)
                 pipe.zadd(key, {channel: now + settings.PRESENCE_TTL_SECONDS})
                 pipe.expire(key, settings.PRESENCE_TTL_SECONDS)
@@ -39,10 +40,10 @@ class PresenceService:
     async def is_online(self, user_id: int) -> bool:
         return user_id in await self.online_among([user_id])
 
-    async def is_watching(self, user_id: int) -> bool:
-        """Online with a tab in view, not on a locked phone or behind another tab."""
+    async def is_connected(self, user_id: int) -> bool:
+        """Also true on a locked phone or behind another tab."""
         return bool(
-            await self.redis.zcount(ChatKeys.watching(user_id), time.time(), "+inf")
+            await self.redis.zcount(ChatKeys.presence(user_id), time.time(), "+inf")
         )
 
     async def online_among(self, user_ids: Iterable[int]) -> set[int]:
@@ -51,7 +52,7 @@ class PresenceService:
             return set()
         async with self.redis.pipeline(transaction=False) as pipe:
             for user_id in user_ids:
-                pipe.zcount(ChatKeys.presence(user_id), time.time(), "+inf")
+                pipe.zcount(ChatKeys.watching(user_id), time.time(), "+inf")
             counts = await pipe.execute()
         return {user_id for user_id, count in zip(user_ids, counts) if count}
 
