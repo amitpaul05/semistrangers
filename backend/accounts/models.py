@@ -3,7 +3,7 @@ from django.contrib.auth.models import PermissionsMixin
 from django.core.validators import RegexValidator
 from django.db import models
 
-from core.fields import SearchableEncryptedCharField
+from core.fields import EncryptedCharField, SearchableEncryptedCharField
 
 from .codes import FriendCode
 
@@ -46,7 +46,7 @@ class User(AbstractBaseUser, PermissionsMixin):
         ],
         help_text="Private. Used only to log in and never shown to anyone else.",
     )
-    display_name = models.CharField(max_length=30)
+    display_name = EncryptedCharField(max_length=30)
     friend_code = models.CharField(
         max_length=7, unique=True, default=FriendCode.generate, editable=False
     )

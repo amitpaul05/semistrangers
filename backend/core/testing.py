@@ -6,6 +6,8 @@ from asgiref.testing import ApplicationCommunicator
 from channels.layers import channel_layers
 from django.conf import settings
 from django.core.cache import cache
+from django.db.models import TextField
+from django.db.models.functions import Cast
 from rest_framework.test import APIClient
 
 from accounts.tests.factories import UserFactory
@@ -37,6 +39,12 @@ class ApiTestCase:
     @pytest.fixture
     def mitu(self, db):
         return UserFactory(display_name="Mitu")
+
+    @staticmethod
+    def saved_value(instance, field) -> str:
+        """What the database itself holds, before anything decrypts it."""
+        rows = type(instance).objects.filter(pk=instance.pk)
+        return rows.values_list(Cast(field, TextField()), flat=True).get()
 
     @staticmethod
     def client_for(user) -> APIClient:

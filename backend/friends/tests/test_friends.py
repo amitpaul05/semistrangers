@@ -65,6 +65,7 @@ class TestManagingFriends(ApiTestCase):
 
         assert response.data["nickname"] == "Alex from Sylhet"
         assert "Sylhet" not in str(self.client_for(alex).get(FRIENDS_URL).data)
+        assert "Sylhet" not in self.saved_value(friendship, "addressee_nickname")
 
     def test_unfriending_removes_both_sides(self, alex, mitu):
         friendship = FriendshipFactory(requester=alex, addressee=mitu)

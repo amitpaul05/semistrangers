@@ -12,8 +12,6 @@ from django.contrib.sessions.models import Session
 from django.core.management import call_command
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.db.models import TextField
-from django.db.models.functions import Cast
 from rest_framework.test import APIClient
 
 from accounts.models import User
@@ -29,11 +27,6 @@ SIGNUP = {"username": "Alex_CTG", "display_name": "Alex", "password": PASSWORD}
 
 @pytest.mark.django_db(transaction=True)
 class TestSignUpAndLogin(ApiTestCase):
-    @staticmethod
-    def saved_value(field) -> str:
-        """What the database itself holds for the newest account."""
-        return User.objects.values_list(Cast(field, TextField()), flat=True).first()
-
     def test_an_account_survives_a_new_incognito_window(self, api):
         response = api.post(f"{ACCOUNTS_URL}signup/", SIGNUP)
 
@@ -41,7 +34,7 @@ class TestSignUpAndLogin(ApiTestCase):
         assert set(response.data["user"]) == {"username", "display_name", "friend_code"}
         assert response.data["user"]["username"] == "alex_ctg"
         assert api.get(f"{ACCOUNTS_URL}session/").data["user"]["display_name"] == "Alex"
-        assert "alex_ctg" not in self.saved_value("username")
+        assert "alex_ctg" not in self.saved_value(User.objects.get(), "username")
 
         fresh_window = APIClient()
         assert fresh_window.get(f"{ACCOUNTS_URL}session/").data["user"] is None
@@ -74,6 +67,9 @@ class TestSignUpAndLogin(ApiTestCase):
 
         assert same_username.status_code == 400
         assert same_name.status_code == 201
+        saved_names = {self.saved_value(user, "display_name") for user in User.objects.all()}
+        assert len(saved_names) == 2
+        assert "Alex" not in saved_names
 
     @pytest.mark.parametrize(
         "change",
@@ -227,6 +223,12 @@ class TestExistingData(ApiTestCase):
         alex = old_apps.get_model("accounts", "User").objects.create(
             username="alex_ctg", display_name="Alex", password=password
         )
+        mitu = old_apps.get_model("accounts", "User").objects.create(
+            username="mitu_dhk", display_name="Mitu", friend_code="AAA-AAA"
+        )
+        old_apps.get_model("friends", "Friendship").objects.create(
+            requester=alex, addressee=mitu, status="ACCEPTED", requester_nickname="Mitu from Dhaka"
+        )
         content_type, _ = old_apps.get_model("contenttypes", "ContentType").objects.get_or_create(
             app_label="accounts", model="user"
         )
@@ -248,6 +250,8 @@ class TestExistingData(ApiTestCase):
         api.cookies[settings.SESSION_COOKIE_NAME] = old_session.session_key
         user = api.get(f"{ACCOUNTS_URL}session/").data["user"]
         assert (user["username"], user["display_name"]) == ("alex_ctg", "Alex")
+        (friend,) = api.get("/backend/api/friends/").data
+        assert (friend["display_name"], friend["nickname"]) == ("Mitu", "Mitu from Dhaka")
         login = {"username": "alex_ctg", "password": PASSWORD}
         assert APIClient().post(f"{ACCOUNTS_URL}login/", login).status_code == 200
         assert LogEntry.objects.get().object_repr == f"user {alex.pk}"
