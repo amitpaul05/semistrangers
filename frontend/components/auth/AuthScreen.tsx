@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { InfoLinks } from "@/components/info/InfoLinks";
 import { Button } from "@/components/ui/Button";
 import { ElasticScroll } from "@/components/ui/ElasticScroll";
 import { Sheet } from "@/components/ui/Sheet";
@@ -46,6 +47,9 @@ export function AuthScreen() {
               <p className="mt-2 text-[13px] leading-[18px] text-faint">
                 Not connected to Two Strangers.
               </p>
+              <div className="mt-2">
+                <InfoLinks />
+              </div>
             </div>
           </ElasticScroll>
         </div>
