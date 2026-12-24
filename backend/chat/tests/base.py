@@ -1,6 +1,6 @@
+import asyncio
 import json
 from contextlib import asynccontextmanager
-
 from types import SimpleNamespace
 
 import pytest
@@ -38,6 +38,14 @@ class ChatTestCase(ApiTestCase):
 
         monkeypatch.setattr("notifications.sender.webpush", webpush)
         return service
+
+    @staticmethod
+    async def pushed(push_service):
+        """The invite is confirmed before its notification leaves, so give that a moment."""
+        async with asyncio.timeout(SocketClient.TIMEOUT):
+            while not push_service.sent:
+                await asyncio.sleep(0.01)
+        return push_service.sent
 
     @staticmethod
     def lobby(api) -> SocketClient:

@@ -58,6 +58,14 @@ class NotificationService {
     return api.delete(NotificationService.DEVICE);
   }
 
+  /** Takes away what is still on screen about this friend. */
+  async dismiss(friend: number): Promise<void> {
+    if (!this.supported) return;
+    const registration = await navigator.serviceWorker.getRegistration(NotificationService.WORKER);
+    const shown = await registration?.getNotifications({ tag: `friend-${friend}` });
+    shown?.forEach((notification) => notification.close());
+  }
+
   private async worker(): Promise<ServiceWorkerRegistration> {
     await navigator.serviceWorker.register(NotificationService.WORKER, { updateViaCache: "none" });
     return navigator.serviceWorker.ready;

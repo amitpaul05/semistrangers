@@ -11,8 +11,9 @@ from .base import PRESENCE_PATH, ChatTestCase
 @pytest.mark.django_db(transaction=True)
 class TestPresence(ChatTestCase):
     async def test_friends_see_each_other_until_the_last_tab_closes(
-        self, alex_api, mitu_api, friendship
+        self, alex_api, mitu_api, friendship, settings
     ):
+        settings.PRESENCE_AWAY_GRACE_SECONDS = 1
         async with self.lobby(alex_api) as alex:
             assert (await alex.receive_until("hello"))["online"] == []
 
@@ -34,6 +35,24 @@ class TestPresence(ChatTestCase):
                 assert (await alex.receive_until("presence"))["online"] is True
                 await phone.vanish_before_the_reply(type="ping")
                 assert (await alex.receive_until("presence"))["online"] is False
+
+            # A phone that keeps the page open in the background is not online.
+            async with self.lobby(mitu_api) as phone:
+                assert (await alex.receive_until("presence"))["online"] is True
+                await self.hide(phone)
+                away = await alex.receive_until("presence")
+                assert away["online"] is False
+                async with SocketClient(f"{PRESENCE_PATH}?background=1", mitu_api) as again:
+                    await again.receive_until("hello")
+                async with self.lobby(alex_api) as other:
+                    assert (await other.receive_until("hello"))["online"] == []
+                await self.hide(phone, on=False)
+                assert (await alex.receive_until("presence"))["online"] is True
+                await self.hide(phone)
+                away = await alex.receive_until("presence")
+            assert await alex.is_silent(seconds=3.5)
+            (mitu,) = (await sync_to_async(alex_api.get)("/backend/api/friends/")).data
+            assert mitu["last_online"].isoformat() == away["last_online"]
 
     async def test_strangers_learn_nothing(self, alex_api, mitu_api):
         async with self.lobby(alex_api) as alex:
@@ -90,17 +109,17 @@ class TestInvites(ChatTestCase):
             assert (await alex.receive_until("invite_sent"))["expires_in"] == 30
             await alex.send(type="cancel", friend=friendship.pk)
 
-            # With one tab in view, nobody needs a notification.
+            # Someone looking at the site gets the notification too, once.
             await sync_to_async(self.allow_notifications)(mitu_api)
             await self.hide(laptop, on=False)
             await alex.send(type="invite", friend=friendship.pk)
-            assert (await alex.receive_until("invite_sent"))["expires_in"] == 30
-            assert push_service.sent == []
+            assert (await alex.receive_until("invite_sent"))["expires_in"] == 600
+            assert len(await self.pushed(push_service)) == 1
             await alex.send(type="cancel", friend=friendship.pk)
 
             await self.hide(laptop)
             await alex.send(type="invite", friend=friendship.pk)
-            assert (await alex.receive_until("invite_sent"))["expires_in"] == 600
+            assert (await alex.receive_until("invite_sent"))["expires_in"] == 30
             assert len(push_service.sent) == 1
             await phone.receive_until("invite")
             await laptop.receive_until("invite")
@@ -165,7 +184,7 @@ class TestInvites(ChatTestCase):
             await sync_to_async(self.allow_notifications)(mitu_api)
             await alex.send(type="invite", friend=friendship.pk)
             assert (await alex.receive_until("invite_sent"))["expires_in"] == 600
-            assert push_service.sent == [
+            assert await self.pushed(push_service) == [
                 {
                     "title": "Alex wants to chat",
                     "body": "You have 10 minutes to answer.",

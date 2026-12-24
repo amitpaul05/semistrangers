@@ -35,12 +35,17 @@ class PresenceConsumer(LiveConsumer):
     )
     refresh_seconds = settings.PRESENCE_REFRESH_SECONDS
     is_watching = True
+    # When they looked away, until friends have been told.
+    left_at: str | None = None
+    leaving: asyncio.Task | None = None
 
     async def on_open(self) -> bool:
         self.friends = FriendDirectory(self.user)
         self.presence = PresenceService()
         self.invites = InviteService()
         self.rooms = ChatRoomService()
+
+        self.is_watching = self.scope["query_string"] != b"background=1"
 
         await self.join_group(Groups.lobby(self.user.pk))
         was_online = await self.presence.is_online(self.user.pk)
@@ -60,19 +65,32 @@ class PresenceConsumer(LiveConsumer):
                 },
             }
         )
-        if not was_online:
-            last_online = await self.presence.record_last_online(self.user.pk)
-            await self._announce(online=True, last_online=last_online, friends=friends)
+        if self.is_watching and not was_online:
+            await self._arrive()
         return True
 
     async def on_close(self) -> None:
         await self.presence.disconnect(self.user.pk, self.channel_name)
-        last_online = await self.presence.record_last_online(self.user.pk)
-        await asyncio.sleep(settings.PRESENCE_OFFLINE_GRACE_SECONDS)
-        if not await self.presence.is_online(self.user.pk):
-            await self._announce(
-                online=False, last_online=last_online, friends=await self.friends.all()
-            )
+        if self.is_watching:
+            self.left_at = await self.presence.record_last_online(self.user.pk)
+        if self.left_at:
+            await self._leave(settings.PRESENCE_OFFLINE_GRACE_SECONDS)
+
+    async def set_watching(self, is_watching: bool) -> None:
+        if is_watching == self.is_watching:
+            return
+        self.is_watching = is_watching
+        if self.leaving:
+            self.leaving.cancel()
+        was_online = await self.presence.is_online(self.user.pk)
+        await self.refresh()
+        if not is_watching:
+            self.left_at = await self.presence.record_last_online(self.user.pk)
+            self.leaving = self.start_task(self._leave(settings.PRESENCE_AWAY_GRACE_SECONDS))
+            return
+        self.left_at = None
+        if not was_online:
+            await self._arrive()
 
     async def refresh(self) -> None:
         await self.presence.connect(self.user.pk, self.channel_name, self.is_watching)
@@ -122,8 +140,18 @@ class PresenceConsumer(LiveConsumer):
         online = await self.presence.online_among(friends.values())
         return [friendship for friendship, friend in friends.items() if friend in online]
 
-    async def _announce(self, online: bool, last_online: str, friends: dict[int, int]) -> None:
-        for friendship_id, friend_id in friends.items():
+    async def _arrive(self) -> None:
+        last_online = await self.presence.record_last_online(self.user.pk)
+        await self._announce(online=True, last_online=last_online)
+
+    async def _leave(self, grace_seconds: int) -> None:
+        await asyncio.sleep(grace_seconds)
+        if not await self.presence.is_online(self.user.pk):
+            await self._announce(online=False, last_online=self.left_at)
+        self.left_at = None
+
+    async def _announce(self, online: bool, last_online: str) -> None:
+        for friendship_id, friend_id in (await self.friends.all()).items():
             await self.channel_layer.group_send(
                 Groups.lobby(friend_id),
                 {

@@ -17,14 +17,16 @@ interface ChatHeaderProps {
 
 export function ChatHeader({ friend, name, onLeave }: ChatHeaderProps) {
   const { room, connected, partnerAway, partnerTyping, ending } = useStore(stores.chat);
-  const here = !!room && !ending && !partnerAway;
+  const { online } = useStore(stores.lobby);
+  const here = !!room && !ending && !partnerAway && online.has(friend);
 
   const status = () => {
     if (!room) return "";
     if (ending) return "ended";
     if (!connected) return "connecting";
     if (partnerAway) return room.notified ? "waiting" : "reconnecting";
-    return partnerTyping ? "typing" : "online";
+    if (partnerTyping) return "typing";
+    return online.has(friend) ? "online" : "away";
   };
   const labels = {
     "": null,
@@ -34,6 +36,7 @@ export function ChatHeader({ friend, name, onLeave }: ChatHeaderProps) {
     waiting: <StatusLabel online={false} away="Waiting for them" />,
     typing: "Typing",
     online: <StatusLabel online />,
+    away: <StatusLabel online={false} away="Away" />,
   };
 
   return (

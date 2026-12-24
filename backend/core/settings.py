@@ -174,6 +174,8 @@ PRESENCE_TTL_SECONDS = 90
 PRESENCE_REFRESH_SECONDS = 30
 # Long enough to hide a page refresh from friends.
 PRESENCE_OFFLINE_GRACE_SECONDS = 3
+# Long enough to glance at another app without going offline.
+PRESENCE_AWAY_GRACE_SECONDS = 30
 
 # ── Chat ──────────────────────────────────────────────────────────────────────
 CHAT_INVITE_SECONDS = 30
