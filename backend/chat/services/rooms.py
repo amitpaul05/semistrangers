@@ -50,9 +50,12 @@ class ChatRoomService:
     def __init__(self):
         self.redis = RedisConnection.get()
 
-    async def open(self, friendship_id: int, inviter_id: int, guest_id: int) -> tuple[str, str]:
+    async def open(
+        self, friendship_id: int, inviter_id: int, guest_id: int, inviter_wait: int
+    ) -> tuple[str, str]:
         """Turn an invite into a room and return its id and the inviter's tab."""
         room_id = str(uuid.uuid4())
+        now = time.time()
         outcome, inviter_channel = await self.redis.eval(
             RoomScripts.OPEN,
             4,
@@ -65,7 +68,8 @@ class ChatRoomService:
             friendship_id,
             inviter_id,
             guest_id,
-            time.time() + settings.CHAT_JOIN_GRACE_SECONDS,
+            now + inviter_wait,
+            now + settings.CHAT_JOIN_GRACE_SECONDS,
         )
         if outcome == "expired":
             raise ChatError(self.EXPIRED_MESSAGE)

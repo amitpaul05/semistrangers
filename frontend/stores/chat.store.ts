@@ -110,7 +110,10 @@ export class ChatStore extends LiveStore<ChatState> {
       this.stopTyping();
       this.set({ partnerAway: true });
     },
-    back: () => this.set({ partnerAway: false }),
+    back: () => {
+      const { room } = this.state;
+      this.set({ partnerAway: false, room: room && { ...room, notified: false } });
+    },
     ended: ({ reason, mine }: { reason: string; mine: boolean }) =>
       this.finish(reason === "disconnected" ? "disconnected" : mine ? "me" : "them"),
   };
@@ -120,8 +123,6 @@ export class ChatStore extends LiveStore<ChatState> {
     this.resetTimers();
     this.openSocket(`/backend/ws/chat/${room.id}/`, { room });
     document.addEventListener("visibilitychange", this.reportVisibility);
-    window.addEventListener("pagehide", this.reportLeaving);
-    window.addEventListener("pageshow", this.reportVisibility);
   }
 
   /** Leaves the screen and forgets everything that was said. */
@@ -179,6 +180,10 @@ export class ChatStore extends LiveStore<ChatState> {
     this.finish(code === CLOSE_CODE.replaced ? "replaced" : "disconnected");
   }
 
+  protected onLeaving(): void {
+    this.send({ type: "leaving" });
+  }
+
   private readonly transmit = (message: Message): void => {
     this.send({ type: "message", id: message.id, text: message.text, reply_to: message.reply_to });
     clearTimeout(this.confirmTimers.get(message.id));
@@ -196,10 +201,6 @@ export class ChatStore extends LiveStore<ChatState> {
   private readonly reportVisibility = (): void => {
     this.send({ type: "background", on: document.hidden });
     this.reportSeen();
-  };
-
-  private readonly reportLeaving = (): void => {
-    this.send({ type: "leaving" });
   };
 
   private reportSeen(): void {
@@ -258,8 +259,6 @@ export class ChatStore extends LiveStore<ChatState> {
   private detach(): void {
     this.resetTimers();
     document.removeEventListener("visibilitychange", this.reportVisibility);
-    window.removeEventListener("pagehide", this.reportLeaving);
-    window.removeEventListener("pageshow", this.reportVisibility);
   }
 
   private resetTimers(): void {

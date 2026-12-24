@@ -10,7 +10,7 @@ class UserAdmin(BaseUserAdmin):
     list_filter = ("is_active", "is_staff", "date_joined")
     search_fields = ("=username", "friend_code")
     ordering = ("-date_joined",)
-    readonly_fields = ("friend_code", "last_login", "date_joined")
+    readonly_fields = ("friend_code", "last_login", "last_online", "date_joined")
     fieldsets = (
         (None, {"fields": ("username", "password")}),
         ("Profile", {"fields": ("display_name", "friend_code")}),
@@ -18,7 +18,7 @@ class UserAdmin(BaseUserAdmin):
             "Permissions",
             {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")},
         ),
-        ("Dates", {"fields": ("last_login", "date_joined")}),
+        ("Dates", {"fields": ("last_login", "last_online", "date_joined")}),
     )
     add_fieldsets = (
         (

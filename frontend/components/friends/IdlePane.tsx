@@ -24,7 +24,9 @@ export function IdlePane() {
     if (!present.length) {
       return {
         title: "Nobody is online",
-        text: "A friend's window lights up when they come online.",
+        text: friends.some(({ reachable }) => reachable)
+          ? "You can still ask a friend who turned on notifications."
+          : "A friend's window lights up when they come online.",
       };
     }
     return {

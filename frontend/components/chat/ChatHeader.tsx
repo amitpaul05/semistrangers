@@ -23,7 +23,7 @@ export function ChatHeader({ friend, name, onLeave }: ChatHeaderProps) {
     if (!room) return "";
     if (ending) return "ended";
     if (!connected) return "connecting";
-    if (partnerAway) return "reconnecting";
+    if (partnerAway) return room.notified ? "waiting" : "reconnecting";
     return partnerTyping ? "typing" : "online";
   };
   const labels = {
@@ -31,6 +31,7 @@ export function ChatHeader({ friend, name, onLeave }: ChatHeaderProps) {
     ended: "Chat ended",
     connecting: "Connecting",
     reconnecting: <StatusLabel online={false} reconnecting />,
+    waiting: <StatusLabel online={false} away="Waiting for them" />,
     typing: "Typing",
     online: <StatusLabel online />,
   };

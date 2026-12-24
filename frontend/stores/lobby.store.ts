@@ -10,6 +10,8 @@ export interface Invite {
 export interface OpenRoom {
   id: string;
   friend: number;
+  /** The other person was away, and got a notification that the chat is open. */
+  notified?: boolean;
 }
 
 interface LobbyState {
@@ -26,7 +28,10 @@ interface LobbyEvents {
   /** The chat this window already shows. */
   currentRoomId: () => string | undefined;
   onFriendsChanged: () => void;
+  onFriendSeen: (friend: number, lastOnline: string) => void;
   onNotice: (message: string) => void;
+  /** The server has said what is going on. */
+  onReady: () => void;
 }
 
 type FriendFrame = { friend: number };
@@ -44,26 +49,36 @@ export class LobbyStore extends LiveStore<LobbyState> {
   protected readonly handlers = {
     hello: (frame: {
       online: number[];
-      invites: (FriendFrame & { expires_in: number })[];
+      invites: (FriendFrame & Pick<Invite, "direction"> & { expires_in: number })[];
       room: (OpenRoom & { elsewhere: boolean }) | null;
     }) => {
-      const outgoing = this.state.invites.filter(({ direction }) => direction === "outgoing");
       this.set({
         online: new Set(frame.online),
-        invites: outgoing,
+        invites: [],
         roomElsewhere:
           frame.room?.elsewhere && frame.room.id !== this.events.currentRoomId()
             ? frame.room
             : null,
       });
-      frame.invites.forEach((invite) => this.handlers.invite(invite));
+      frame.invites.forEach(({ friend, direction, expires_in }) =>
+        this.addInvite(friend, direction, expires_in),
+      );
       if (frame.room && !frame.room.elsewhere) this.events.onRoom(frame.room);
+      // Whoever came or went while we were disconnected was never announced to us.
+      this.events.onFriendsChanged();
+      this.events.onReady();
+      if (document.hidden) this.reportVisibility();
     },
-    presence: ({ friend, online }: FriendFrame & { online: boolean }) => {
+    presence: ({
+      friend,
+      online,
+      last_online,
+    }: FriendFrame & { online: boolean; last_online: string }) => {
       const next = new Set(this.state.online);
       if (online) next.add(friend);
       else next.delete(friend);
       this.set({ online: next });
+      this.events.onFriendSeen(friend, last_online);
     },
     friends_changed: ({ online }: { online: number[] }) => {
       this.set({ online: new Set(online) });
@@ -94,10 +109,12 @@ export class LobbyStore extends LiveStore<LobbyState> {
 
   open(): void {
     this.openSocket("/backend/ws/presence/");
+    document.addEventListener("visibilitychange", this.reportVisibility);
   }
 
   close(): void {
     clearTimeout(this.expiryTimer);
+    document.removeEventListener("visibilitychange", this.reportVisibility);
     this.closeSocket();
   }
 
@@ -134,6 +151,11 @@ export class LobbyStore extends LiveStore<LobbyState> {
   }
 
   protected onRefused(): void {}
+
+  /** Someone who is not looking gets a notification instead. */
+  private readonly reportVisibility = (): void => {
+    this.send({ type: "background", on: document.hidden });
+  };
 
   private ask(type: string, friend: number): void {
     if (!this.send({ type, friend })) this.events.onNotice("Reconnecting. Try again in a second.");

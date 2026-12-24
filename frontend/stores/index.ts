@@ -1,6 +1,7 @@
 import { ChatStore } from "./chat.store";
 import { FriendsStore } from "./friends.store";
 import { LobbyStore } from "./lobby.store";
+import { NotificationsStore } from "./notifications.store";
 import { SessionStore } from "./session.store";
 import { ToastStore } from "./toast.store";
 
@@ -9,19 +10,25 @@ class AppStores {
   readonly toast = new ToastStore();
   readonly session = new SessionStore();
   readonly friends = new FriendsStore();
+  readonly notifications = new NotificationsStore((message) => this.toast.show(message));
   readonly chat = new ChatStore(this.session.refresh);
   readonly lobby = new LobbyStore({
     onLoggedOut: this.session.refresh,
     onRoom: (room) => this.chat.open(room),
     currentRoomId: () => this.chat.state.room?.id,
     onFriendsChanged: () => this.loadFriends(),
+    onFriendSeen: (friend, lastOnline) => this.friends.seen(friend, lastOnline),
     onNotice: (message) => this.toast.show(message),
+    onReady: () => this.answerNotification(),
   });
 
+  /** The friend whose notification opened this page. */
+  private notifiedBy: number | null = null;
   private activeUsername: string | null = null;
 
   start(): () => void {
     const unsubscribe = this.session.subscribe(() => this.followSession());
+    this.readNotification();
     void this.session.refresh();
     return unsubscribe;
   }
@@ -33,11 +40,29 @@ class AppStores {
     if (username) {
       this.loadFriends();
       this.lobby.open();
+      this.notifications.open();
     } else {
       this.chat.close();
       this.lobby.close();
       this.friends.clear();
+      this.notifications.close();
     }
+  }
+
+  private readNotification(): void {
+    const friend = new URLSearchParams(window.location.search).get("friend");
+    if (!friend) return;
+    this.notifiedBy = Number(friend);
+    window.history.replaceState(window.history.state, "", "/");
+  }
+
+  /** An open request shows itself; one that ran out needs a word. */
+  private answerNotification(): void {
+    const friend = this.notifiedBy;
+    this.notifiedBy = null;
+    if (friend === null || this.lobby.inviteFor(friend)) return;
+    if (this.chat.state.room || this.lobby.state.roomElsewhere) return;
+    this.toast.show("That request has ended.");
   }
 
   private loadFriends(): void {

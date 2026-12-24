@@ -4,11 +4,17 @@ interface StatusLabelProps {
   online: boolean;
   /** In a chat that is still waiting for them. */
   reconnecting?: boolean;
+  /** Replaces "Offline" when we know more. */
+  away?: string;
   children?: ReactNode;
 }
 
-export function StatusLabel({ online, reconnecting = false, children }: StatusLabelProps) {
-  const away = reconnecting ? "Reconnecting" : "Offline";
+export function StatusLabel({
+  online,
+  reconnecting = false,
+  away = "Offline",
+  children,
+}: StatusLabelProps) {
   return (
     <span className="flex min-w-0 items-center gap-1.5">
       <span
@@ -17,8 +23,8 @@ export function StatusLabel({ online, reconnecting = false, children }: StatusLa
           online ? "bg-online" : "bg-sill"
         }`}
       />
-      <span className="truncate">
-        <span className={online ? "text-online" : undefined}>{online ? "Online" : away}</span>
+      <span className="line-clamp-2">
+        <span className={online ? "text-online" : undefined}>{online ? "Online" : reconnecting ? "Reconnecting" : away}</span>
         {children}
       </span>
     </span>

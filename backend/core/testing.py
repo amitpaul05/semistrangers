@@ -1,4 +1,5 @@
 import json
+from contextlib import nullcontext, suppress
 
 import pytest
 import redis
@@ -12,10 +13,13 @@ from rest_framework.test import APIClient
 
 from accounts.tests.factories import UserFactory
 from core.asgi import application
+from notifications.keys import PushKeys
 
 
 class ApiTestCase:
     """Shared fixtures; test classes inherit from it."""
+
+    PUSH_DEVICE_URL = "/backend/api/notifications/device/"
 
     @pytest.fixture(autouse=True)
     def clean_redis(self):
@@ -45,6 +49,18 @@ class ApiTestCase:
         """What the database itself holds, before anything decrypts it."""
         rows = type(instance).objects.filter(pk=instance.pk)
         return rows.values_list(Cast(field, TextField()), flat=True).get()
+
+    @classmethod
+    def allow_notifications(cls, client, name="phone"):
+        """What a browser sends once its owner said yes."""
+        device = {
+            "endpoint": f"https://fcm.googleapis.com/fcm/send/{name}",
+            "p256dh": PushKeys.public_key(),
+            "auth": "A" * 22,
+        }
+        response = client.post(cls.PUSH_DEVICE_URL, device)
+        assert response.status_code == 204, response.data
+        return device
 
     @staticmethod
     def client_for(user) -> APIClient:
@@ -119,4 +135,6 @@ class SocketClient:
     async def close(self):
         if not self.communicator.future.done():
             await self.communicator.send_input({"type": "websocket.disconnect", "code": 1001})
-            await self.communicator.wait(self.TIMEOUT)
+            # The server may still be noticing that this browser vanished on purpose.
+            with suppress(OSError) if self.is_gone else nullcontext():
+                await self.communicator.wait(self.TIMEOUT)

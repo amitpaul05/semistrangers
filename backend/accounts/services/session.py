@@ -2,6 +2,7 @@ from django.contrib.auth import login, logout
 
 from accounts.models import User
 from core.realtime import SocketNotifier
+from notifications.services import PushDeviceService
 
 
 class SessionService:
@@ -18,3 +19,4 @@ class SessionService:
         logout(self.request)
         if session_key:
             SocketNotifier.revoke_session(session_key)
+            PushDeviceService.remove_session(session_key)

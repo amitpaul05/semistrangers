@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/Button";
 import { Countdown } from "@/components/ui/Countdown";
 import { FriendWindow } from "@/components/ui/FriendWindow";
 import { StatusLabel } from "@/components/ui/StatusLabel";
+import { useNow } from "@/hooks/useNow";
 import { useStore } from "@/hooks/useStore";
+import { LastOnline } from "@/lib/last-online";
 import { SPRING } from "@/lib/motion";
 import type { Friend } from "@/services/friend.service";
 import { stores } from "@/stores";
@@ -19,6 +21,7 @@ interface FriendRowProps {
 
 export function FriendRow({ friend, onSelect }: FriendRowProps) {
   const { online, invites } = useStore(stores.lobby);
+  const now = useNow();
   const { room, partnerAway, ending } = useStore(stores.chat);
   const chatting = !!room && !ending;
   const isPartner = chatting && room.friend === friend.id;
@@ -28,11 +31,15 @@ export function FriendRow({ friend, onSelect }: FriendRowProps) {
   const isOnline = online.has(friend.id) && !reconnecting;
   const isRequest = friend.status === "PENDING" && friend.direction === "incoming";
   const detail = () => {
-    if (asking) return "Asking";
+    if (asking) return isOnline ? "Asking" : "Notification sent";
     // Two friends can share a name, so the code helps to tell a request apart.
     if (friend.status === "PENDING") return friend.friend_code;
     return (
-      <StatusLabel online={isOnline} reconnecting={reconnecting}>
+      <StatusLabel
+        online={isOnline}
+        reconnecting={reconnecting && !room.notified}
+        away={reconnecting ? "Waiting for them" : LastOnline.describe(friend.last_online, now)}
+      >
         {friend.nickname && ` · ${friend.display_name}`}
       </StatusLabel>
     );
@@ -57,7 +64,7 @@ export function FriendRow({ friend, onSelect }: FriendRowProps) {
           <span className="block truncate text-[17px] font-medium leading-[22px] text-ink">
             {FriendsStore.nameOf(friend)}
           </span>
-          <span className="block truncate text-[15px] leading-5 text-faint">{detail()}</span>
+          <span className="block text-[15px] leading-5 text-faint">{detail()}</span>
           {asking && (
             <span className="mt-1.5 block max-w-32">
               <Countdown invite={invite} />
@@ -79,8 +86,8 @@ export function FriendRow({ friend, onSelect }: FriendRowProps) {
           Cancel
         </Button>
       )}
-      {isOnline && !invite && !chatting && (
-        <Button compact tone="lit" onClick={() => stores.lobby.invite(friend.id)}>
+      {(isOnline || friend.reachable) && !invite && !chatting && (
+        <Button compact tone={isOnline ? "lit" : "quiet"} onClick={() => stores.lobby.invite(friend.id)}>
           Ask to chat
         </Button>
       )}

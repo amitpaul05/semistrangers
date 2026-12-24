@@ -74,5 +74,11 @@ class Friendship(models.Model):
     def other_id(self, user_id: int) -> int:
         return self.addressee_id if self.requester_id == user_id else self.requester_id
 
+    def name_for(self, user_id: int) -> str:
+        """What this user calls the other person."""
+        if self.requester_id == user_id:
+            return self.requester_nickname or self.addressee.display_name
+        return self.addressee_nickname or self.requester.display_name
+
     def nickname_field(self, user) -> str:
         return "requester_nickname" if self.requester_id == user.pk else "addressee_nickname"

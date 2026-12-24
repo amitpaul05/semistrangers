@@ -21,6 +21,7 @@ from accounts.services import SessionService
 from accounts.throttles import LoginUsernameThrottle
 from core.testing import ApiTestCase
 from friends.tests.factories import FriendshipFactory
+from notifications.models import PushDevice
 
 from .factories import PASSWORD, UserFactory
 
@@ -56,7 +57,10 @@ class TestSignUpAndLogin(ApiTestCase):
             thief.cookies[settings.SESSION_COOKIE_NAME] = saved_key
             assert thief.get(f"{ACCOUNTS_URL}session/").data["user"] is None
 
+        self.allow_notifications(api, "phone")
+        self.allow_notifications(fresh_window, "laptop")
         assert fresh_window.post(f"{ACCOUNTS_URL}logout/").status_code == 204
+        assert PushDevice.objects.get().endpoint.endswith("/phone")
         assert fresh_window.get(f"{ACCOUNTS_URL}session/").data["user"] is None
         assert Session.objects.count() == 1
 
@@ -138,11 +142,14 @@ class TestRecovery(ApiTestCase):
             "new_password": "window-light-7",
         }
 
+        self.allow_notifications(api)
+
         new_device = APIClient()
         response = new_device.post(f"{ACCOUNTS_URL}recover/", recovery)
 
         assert response.status_code == 200
         assert response.data["recovery_code"] != signup["recovery_code"]
+        assert not PushDevice.objects.exists()
         assert new_device.get(f"{ACCOUNTS_URL}session/").data["user"]
         assert api.get(f"{ACCOUNTS_URL}session/").data["user"] is None
         assert APIClient().post(f"{ACCOUNTS_URL}recover/", recovery).status_code == 400

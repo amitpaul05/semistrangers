@@ -32,6 +32,7 @@ class FriendshipViewSet(ListModelMixin, GenericViewSet):
             .get_queryset()
             .visible_to(self.request.user)
             .select_related("requester", "addressee")
+            .prefetch_related("requester__push_devices", "addressee__push_devices")
         )
 
     def get_throttles(self):

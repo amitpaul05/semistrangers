@@ -4,6 +4,7 @@ import { motion } from "motion/react";
 
 import { Button } from "@/components/ui/Button";
 import { useIsWide } from "@/hooks/useIsWide";
+import { useStore } from "@/hooks/useStore";
 import { SPRING } from "@/lib/motion";
 import { stores } from "@/stores";
 import type { ChatEnding } from "@/stores/chat.store";
@@ -15,10 +16,13 @@ interface EndedNoticeProps {
 
 export function EndedNotice({ ending, name }: EndedNoticeProps) {
   const isWide = useIsWide();
+  const { room } = useStore(stores.chat);
   const messages: Record<ChatEnding, string> = {
     me: "You ended the chat.",
     them: `${name} left. Nothing was kept, and this copy goes when you close it.`,
-    disconnected: "The connection was lost for too long, so the chat ended.",
+    disconnected: room?.notified
+      ? `${name} didn't make it back in time.`
+      : "The connection was lost for too long, so the chat ended.",
     replaced: "This chat moved to another window.",
   };
 

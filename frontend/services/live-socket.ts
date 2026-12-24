@@ -10,6 +10,8 @@ interface LiveSocketOptions {
   onConnectedChange: (connected: boolean) => void;
   /** The server hung up for good, so there is no point in reconnecting. */
   onRefused: (code: number) => void;
+  /** The page is going away; the last moment to send something. */
+  onLeaving: () => void;
 }
 
 /** A WebSocket that notices dead connections quickly and reconnects on its own. */
@@ -33,12 +35,14 @@ export class LiveSocket {
   start(): void {
     this.stopped = false;
     LiveSocket.WAKE_EVENTS.forEach((name) => window.addEventListener(name, this.wake));
+    window.addEventListener("pagehide", this.leave);
     this.connect();
   }
 
   stop(): void {
     this.stopped = true;
     LiveSocket.WAKE_EVENTS.forEach((name) => window.removeEventListener(name, this.wake));
+    window.removeEventListener("pagehide", this.leave);
     this.drop();
   }
 
@@ -89,6 +93,13 @@ export class LiveSocket {
       this.retries = 0;
       this.connect();
     }
+  };
+
+  /** Browsers may keep a page they left, and its open socket would look like someone online. */
+  private readonly leave = (): void => {
+    this.options.onLeaving();
+    this.drop();
+    this.options.onConnectedChange(false);
   };
 
   private reconnect(): void {

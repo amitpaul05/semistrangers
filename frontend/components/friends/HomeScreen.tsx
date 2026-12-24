@@ -18,6 +18,7 @@ import { AddFriendSheet } from "./AddFriendSheet";
 import { FriendRow } from "./FriendRow";
 import { FriendSheet } from "./FriendSheet";
 import { InviteSheet } from "./InviteSheet";
+import { NotificationSwitch } from "./NotificationSwitch";
 import { OwnCode } from "./OwnCode";
 
 type OpenSheet = "add" | "account" | null;
@@ -84,7 +85,10 @@ export function HomeScreen() {
               </Button>
             </div>
           )}
-          <OwnCode />
+          <div className="space-y-3">
+            <OwnCode />
+            <NotificationSwitch />
+          </div>
           {loaded && !groups.length && <NoFriends />}
           {groups.map(({ title, friends }) => (
             <div key={title} className="friend-rows">

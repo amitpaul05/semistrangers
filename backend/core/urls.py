@@ -8,6 +8,7 @@ urlpatterns = [
     path("backend/admin/", admin.site.urls),
     path("backend/api/accounts/", include("accounts.urls")),
     path("backend/api/friends/", include("friends.urls")),
+    path("backend/api/notifications/", include("notifications.urls")),
     # Swagger
     path("backend/api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path(

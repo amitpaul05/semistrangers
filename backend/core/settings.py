@@ -19,6 +19,8 @@ CSRF_TRUSTED_ORIGINS = [
 ]
 
 SESSION_ENGINE = "accounts.sessions"
+# Someone who opens a notification weeks later should still be logged in.
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 90
 # Cookies ignore ports, so the default names would collide with every other Django
 # project running on localhost.
 SESSION_COOKIE_NAME = "semistranger_sessionid"
@@ -45,6 +47,7 @@ INSTALLED_APPS = [
     "accounts",
     "friends",
     "chat",
+    "notifications",
 ]
 
 MIDDLEWARE = [
@@ -128,6 +131,7 @@ REST_FRAMEWORK = {
         "recover_ip": os.environ.get("RECOVER_IP_RATE", "50/hour"),
         "recover_username": os.environ.get("RECOVER_USERNAME_RATE", "10/hour"),
         "friend_request": os.environ.get("FRIEND_REQUEST_RATE", "30/hour"),
+        "push_device": os.environ.get("PUSH_DEVICE_RATE", "120/hour"),
     },
 }
 
@@ -173,12 +177,21 @@ PRESENCE_OFFLINE_GRACE_SECONDS = 3
 
 # ── Chat ──────────────────────────────────────────────────────────────────────
 CHAT_INVITE_SECONDS = 30
+# Someone who gets a notification needs time to notice it. It is also how long the
+# next notification about the same friend has to wait.
+CHAT_AWAY_INVITE_SECONDS = 600
 CHAT_MESSAGE_MAX_LENGTH = 500
 CHAT_HISTORY_SIZE = 50
 CHAT_ROOM_TTL_SECONDS = 900
 CHAT_ROOM_REFRESH_SECONDS = 60
 # How long a room waits for someone who is not connected.
 CHAT_JOIN_GRACE_SECONDS = 30
+# The same for someone who first has to open a notification.
+CHAT_NOTIFIED_GRACE_SECONDS = 120
 CHAT_CLOSED_GRACE_SECONDS = 30
 CHAT_LOST_GRACE_SECONDS = 120
 CHAT_BACKGROUND_GRACE_SECONDS = 600
+
+# ── Notifications ─────────────────────────────────────────────────────────────
+# Where push services can reach whoever runs this site.
+PUSH_CONTACT = os.environ.get("PUSH_CONTACT", "https://www.semistrangers.asf.run")

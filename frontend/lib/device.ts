@@ -1,7 +1,16 @@
 export class Device {
   /** WebKit on iOS already has the real rubber band; adding ours would fight it. */
   static get hasNativeRubberBand(): boolean {
+    return Device.isIOS;
+  }
+
+  static get isIOS(): boolean {
     return CSS.supports("-webkit-touch-callout", "none");
+  }
+
+  /** Opened from the Home Screen instead of a browser tab. */
+  static get isInstalled(): boolean {
+    return window.matchMedia("(display-mode: standalone)").matches;
   }
 
   static get prefersReducedMotion(): boolean {
