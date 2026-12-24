@@ -40,8 +40,8 @@ class FriendFrameHandler(FrameHandler):
     @classmethod
     async def open_room(cls, consumer, friendship_id: int, friend_id: int) -> None:
         notifier = ChatNotifier(friendship_id, recipient_id=friend_id)
-        is_online = await consumer.presence.is_online(friend_id)
-        should_notify = not is_online and await notifier.can_reach()
+        is_watching = await consumer.presence.is_watching(friend_id)
+        should_notify = not is_watching and await notifier.can_reach()
         if not should_notify and not await cls._is_here(consumer, friend_id):
             await cls._give_up(consumer, friendship_id, friend_id)
 

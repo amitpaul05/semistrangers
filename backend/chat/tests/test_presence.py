@@ -40,6 +40,8 @@ class TestPresence(ChatTestCase):
             async with self.lobby(mitu_api) as phone:
                 assert (await alex.receive_until("presence"))["online"] is True
                 await self.hide(phone)
+                async with self.lobby(alex_api) as glance:
+                    assert (await glance.receive_until("hello"))["online"] == [friendship.pk]
                 away = await alex.receive_until("presence")
                 assert away["online"] is False
                 async with SocketClient(f"{PRESENCE_PATH}?background=1", mitu_api) as again:

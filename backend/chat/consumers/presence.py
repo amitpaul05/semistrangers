@@ -82,12 +82,13 @@ class PresenceConsumer(LiveConsumer):
         self.is_watching = is_watching
         if self.leaving:
             self.leaving.cancel()
-        was_online = await self.presence.is_online(self.user.pk)
-        await self.refresh()
         if not is_watching:
+            await self.presence.look_away(self.user.pk, self.channel_name)
             self.left_at = await self.presence.record_last_online(self.user.pk)
             self.leaving = self.start_task(self._leave(settings.PRESENCE_AWAY_GRACE_SECONDS))
             return
+        was_online = await self.presence.is_online(self.user.pk)
+        await self.refresh()
         self.left_at = None
         if not was_online:
             await self._arrive()
