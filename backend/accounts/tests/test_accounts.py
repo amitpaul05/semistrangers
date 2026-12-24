@@ -3,10 +3,18 @@ import subprocess
 import sys
 
 import pytest
+from django.conf import settings
+from django.contrib.auth import BACKEND_SESSION_KEY, HASH_SESSION_KEY, SESSION_KEY
+from django.contrib.auth.hashers import make_password
+from django.contrib.sessions.backends.db import SessionStore as DatabaseSessionStore
+from django.contrib.sessions.models import Session
 from django.core.management import call_command
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
 from rest_framework.test import APIClient
 
 from accounts.models import User
+from accounts.services import SessionService
 from accounts.throttles import LoginUsernameThrottle
 from core.testing import ApiTestCase
 
@@ -35,8 +43,17 @@ class TestSignUpAndLogin(ApiTestCase):
         assert login.status_code == 200
         assert login.data["user"]["friend_code"] == response.data["user"]["friend_code"]
 
+        saved_keys = set(Session.objects.values_list("session_key", flat=True))
+        assert len(saved_keys) == 2
+        assert fresh_window.cookies[settings.SESSION_COOKIE_NAME].value not in saved_keys
+        for saved_key in saved_keys:
+            thief = APIClient()
+            thief.cookies[settings.SESSION_COOKIE_NAME] = saved_key
+            assert thief.get(f"{ACCOUNTS_URL}session/").data["user"] is None
+
         assert fresh_window.post(f"{ACCOUNTS_URL}logout/").status_code == 204
         assert fresh_window.get(f"{ACCOUNTS_URL}session/").data["user"] is None
+        assert Session.objects.count() == 1
 
     def test_display_names_repeat_but_usernames_do_not(self, api):
         api.post(f"{ACCOUNTS_URL}signup/", SIGNUP)
@@ -164,6 +181,43 @@ class TestAdmin(ApiTestCase):
 class TestMigrations:
     def test_models_have_no_missing_migrations(self):
         call_command("makemigrations", "--check", "--dry-run")
+
+
+@pytest.mark.django_db(transaction=True)
+class TestExistingData(ApiTestCase):
+    BEFORE = [("accounts", "0001_initial"), ("friends", "0001_initial")]
+
+    @pytest.fixture
+    def old_apps(self):
+        executor = MigrationExecutor(connection)
+        latest = executor.loader.graph.leaf_nodes()
+        executor.migrate(self.BEFORE)
+        yield executor.loader.project_state(self.BEFORE).apps
+        MigrationExecutor(connection).migrate(latest)
+
+    @staticmethod
+    def migrate_to_latest():
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
+
+    def test_people_who_joined_earlier_notice_nothing(self, old_apps, api):
+        password = make_password(PASSWORD)
+        alex = old_apps.get_model("accounts", "User").objects.create(
+            username="alex_ctg", display_name="Alex", password=password
+        )
+        old_session = DatabaseSessionStore()
+        old_session[SESSION_KEY] = str(alex.pk)
+        old_session[BACKEND_SESSION_KEY] = SessionService.BACKEND
+        old_session[HASH_SESSION_KEY] = User(password=password).get_session_auth_hash()
+        old_session.save()
+
+        self.migrate_to_latest()
+
+        api.cookies[settings.SESSION_COOKIE_NAME] = old_session.session_key
+        user = api.get(f"{ACCOUNTS_URL}session/").data["user"]
+        assert (user["username"], user["display_name"]) == ("alex_ctg", "Alex")
+        login = {"username": "alex_ctg", "password": PASSWORD}
+        assert APIClient().post(f"{ACCOUNTS_URL}login/", login).status_code == 200
 
 
 class TestSecretKey:

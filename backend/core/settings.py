@@ -18,6 +18,7 @@ CSRF_TRUSTED_ORIGINS = [
     origin for origin in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",") if origin
 ]
 
+SESSION_ENGINE = "accounts.sessions"
 # Cookies ignore ports, so the default names would collide with every other Django
 # project running on localhost.
 SESSION_COOKIE_NAME = "semistranger_sessionid"
