@@ -3,6 +3,8 @@ from django.contrib.auth.models import PermissionsMixin
 from django.core.validators import RegexValidator
 from django.db import models
 
+from core.fields import EncryptedCharField, SearchableEncryptedCharField
+
 from .codes import FriendCode
 
 
@@ -33,7 +35,7 @@ class UserManager(BaseUserManager):
 class User(AbstractBaseUser, PermissionsMixin):
     USERNAME_FIELD = "username"
 
-    username = models.CharField(
+    username = SearchableEncryptedCharField(
         max_length=30,
         unique=True,
         validators=[
@@ -44,7 +46,7 @@ class User(AbstractBaseUser, PermissionsMixin):
         ],
         help_text="Private. Used only to log in and never shown to anyone else.",
     )
-    display_name = models.CharField(max_length=30)
+    display_name = EncryptedCharField(max_length=30)
     friend_code = models.CharField(
         max_length=7, unique=True, default=FriendCode.generate, editable=False
     )
@@ -59,4 +61,5 @@ class User(AbstractBaseUser, PermissionsMixin):
         ordering = ("-date_joined",)
 
     def __str__(self):
-        return self.username
+        # The admin history keeps this text, so it must not be the private username.
+        return self.friend_code

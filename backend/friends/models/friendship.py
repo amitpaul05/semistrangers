@@ -3,6 +3,8 @@ from django.db import models
 from django.db.models import F, Q
 from django.db.models.functions import Greatest, Least
 
+from core.fields import EncryptedCharField
+
 from .block import Block
 
 
@@ -44,8 +46,8 @@ class Friendship(models.Model):
         max_length=10, choices=Status.choices, default=Status.PENDING
     )
     # Each nickname is private to the person who wrote it.
-    requester_nickname = models.CharField(max_length=30, blank=True)
-    addressee_nickname = models.CharField(max_length=30, blank=True)
+    requester_nickname = EncryptedCharField(max_length=30, blank=True)
+    addressee_nickname = EncryptedCharField(max_length=30, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     objects = FriendshipQuerySet.as_manager()

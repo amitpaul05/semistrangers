@@ -40,6 +40,20 @@ docker compose cp api:/app/<app>/migrations/. backend/<app>/migrations/
 2. Create `.env` next to `docker-compose.yaml` with `NEXT_PUBLIC_API_URL=` (empty).
 3. `docker compose up -d --build`
 
+## Change the secret key
+
+Usernames, display names and nicknames are encrypted with `SECRET_KEY`. After changing it, nobody
+can log in until this command has run. Back up the database first and keep the old key.
+
+```sh
+docker compose stop api
+# put the new SECRET_KEY in backend/.env
+docker compose run --rm --entrypoint python api manage.py rotate_secret_key
+docker compose up -d api
+```
+
+The command asks for the old key. Everyone is logged out once.
+
 ## How it fits together
 
 - `backend/accounts`: login. Each way in (sign up, log in, recover) is a strategy.

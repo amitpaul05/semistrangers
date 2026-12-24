@@ -1,10 +1,26 @@
+import os
+import subprocess
+import sys
+from io import StringIO
+
 import pytest
+from django.conf import settings
+from django.contrib.admin.models import ADDITION, LogEntry
+from django.contrib.auth import BACKEND_SESSION_KEY, HASH_SESSION_KEY, SESSION_KEY
+from django.contrib.auth.hashers import make_password
+from django.contrib.sessions.backends.db import SessionStore as DatabaseSessionStore
+from django.contrib.sessions.models import Session
 from django.core.management import call_command
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
 from rest_framework.test import APIClient
 
+from accounts.management.commands import rotate_secret_key
 from accounts.models import User
+from accounts.services import SessionService
 from accounts.throttles import LoginUsernameThrottle
 from core.testing import ApiTestCase
+from friends.tests.factories import FriendshipFactory
 
 from .factories import PASSWORD, UserFactory
 
@@ -21,6 +37,7 @@ class TestSignUpAndLogin(ApiTestCase):
         assert set(response.data["user"]) == {"username", "display_name", "friend_code"}
         assert response.data["user"]["username"] == "alex_ctg"
         assert api.get(f"{ACCOUNTS_URL}session/").data["user"]["display_name"] == "Alex"
+        assert "alex_ctg" not in self.saved_value(User.objects.get(), "username")
 
         fresh_window = APIClient()
         assert fresh_window.get(f"{ACCOUNTS_URL}session/").data["user"] is None
@@ -31,8 +48,17 @@ class TestSignUpAndLogin(ApiTestCase):
         assert login.status_code == 200
         assert login.data["user"]["friend_code"] == response.data["user"]["friend_code"]
 
+        saved_keys = set(Session.objects.values_list("session_key", flat=True))
+        assert len(saved_keys) == 2
+        assert fresh_window.cookies[settings.SESSION_COOKIE_NAME].value not in saved_keys
+        for saved_key in saved_keys:
+            thief = APIClient()
+            thief.cookies[settings.SESSION_COOKIE_NAME] = saved_key
+            assert thief.get(f"{ACCOUNTS_URL}session/").data["user"] is None
+
         assert fresh_window.post(f"{ACCOUNTS_URL}logout/").status_code == 204
         assert fresh_window.get(f"{ACCOUNTS_URL}session/").data["user"] is None
+        assert Session.objects.count() == 1
 
     def test_display_names_repeat_but_usernames_do_not(self, api):
         api.post(f"{ACCOUNTS_URL}signup/", SIGNUP)
@@ -44,6 +70,9 @@ class TestSignUpAndLogin(ApiTestCase):
 
         assert same_username.status_code == 400
         assert same_name.status_code == 201
+        saved_names = {self.saved_value(user, "display_name") for user in User.objects.all()}
+        assert len(saved_names) == 2
+        assert "Alex" not in saved_names
 
     @pytest.mark.parametrize(
         "change",
@@ -146,7 +175,16 @@ class TestAdmin(ApiTestCase):
             "password2": PASSWORD,
         }
 
-        assert client.post("/backend/admin/accounts/user/add/", form).status_code == 302
+        add_url = "/backend/admin/accounts/user/add/"
+        assert client.post(add_url, form).status_code == 302
+        assert client.post(add_url, form).status_code == 200
+        assert User.objects.filter(username="mitu_dhk").count() == 1
+        assert not LogEntry.objects.filter(object_repr__contains="mitu").exists()
+
+        for search, found in (("mitu_dhk", 1), ("mitu_d", 0)):
+            page = client.get("/backend/admin/accounts/user/", {"q": search})
+            assert page.context["cl"].result_count == found
+
         user = User.objects.get(username="mitu_dhk")
         reset = {"usable_password": "true", "password1": "new-lamp-88", "password2": "new-lamp-88"}
         url = f"/backend/admin/accounts/user/{user.pk}/password/"
@@ -160,3 +198,101 @@ class TestAdmin(ApiTestCase):
 class TestMigrations:
     def test_models_have_no_missing_migrations(self):
         call_command("makemigrations", "--check", "--dry-run")
+
+
+@pytest.mark.django_db(transaction=True)
+class TestExistingData(ApiTestCase):
+    BEFORE = [
+        ("accounts", "0001_initial"),
+        ("friends", "0001_initial"),
+        ("admin", "0003_logentry_add_action_flag_choices"),
+    ]
+
+    @pytest.fixture
+    def old_apps(self):
+        executor = MigrationExecutor(connection)
+        latest = executor.loader.graph.leaf_nodes()
+        executor.migrate(self.BEFORE)
+        yield executor.loader.project_state(self.BEFORE).apps
+        MigrationExecutor(connection).migrate(latest)
+
+    @staticmethod
+    def migrate_to_latest():
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
+
+    def test_people_who_joined_earlier_notice_nothing(self, old_apps, api):
+        password = make_password(PASSWORD)
+        alex = old_apps.get_model("accounts", "User").objects.create(
+            username="alex_ctg", display_name="Alex", password=password
+        )
+        mitu = old_apps.get_model("accounts", "User").objects.create(
+            username="mitu_dhk", display_name="Mitu", friend_code="AAA-AAA"
+        )
+        old_apps.get_model("friends", "Friendship").objects.create(
+            requester=alex, addressee=mitu, status="ACCEPTED", requester_nickname="Mitu from Dhaka"
+        )
+        content_type, _ = old_apps.get_model("contenttypes", "ContentType").objects.get_or_create(
+            app_label="accounts", model="user"
+        )
+        old_apps.get_model("admin", "LogEntry").objects.create(
+            user=alex,
+            content_type=content_type,
+            object_id=alex.pk,
+            object_repr="alex_ctg",
+            action_flag=ADDITION,
+        )
+        old_session = DatabaseSessionStore()
+        old_session[SESSION_KEY] = str(alex.pk)
+        old_session[BACKEND_SESSION_KEY] = SessionService.BACKEND
+        old_session[HASH_SESSION_KEY] = User(password=password).get_session_auth_hash()
+        old_session.save()
+
+        self.migrate_to_latest()
+
+        api.cookies[settings.SESSION_COOKIE_NAME] = old_session.session_key
+        user = api.get(f"{ACCOUNTS_URL}session/").data["user"]
+        assert (user["username"], user["display_name"]) == ("alex_ctg", "Alex")
+        (friend,) = api.get("/backend/api/friends/").data
+        assert (friend["display_name"], friend["nickname"]) == ("Mitu", "Mitu from Dhaka")
+        login = {"username": "alex_ctg", "password": PASSWORD}
+        assert APIClient().post(f"{ACCOUNTS_URL}login/", login).status_code == 200
+        assert LogEntry.objects.get().object_repr == f"user {alex.pk}"
+
+
+class TestSecretKey(ApiTestCase):
+    @pytest.mark.parametrize(
+        ("secret_key", "starts"),
+        [("", False), ("django-insecure-change-me-in-production", False), ("private", True)],
+    )
+    def test_production_needs_a_private_key(self, secret_key, starts):
+        result = subprocess.run(
+            [sys.executable, "-c", "import core.settings"],
+            env={**os.environ, "DEBUG": "False", "SECRET_KEY": secret_key},
+            capture_output=True,
+            text=True,
+        )
+
+        assert (result.returncode == 0) is starts
+        assert starts or "Set a private SECRET_KEY" in result.stderr
+
+    @pytest.mark.django_db(transaction=True)
+    def test_personal_data_moves_to_a_new_key(self, settings, monkeypatch, alex, mitu):
+        FriendshipFactory(requester=alex, addressee=mitu, requester_nickname="Mitu from Dhaka")
+        old_key, settings.SECRET_KEY = settings.SECRET_KEY, "a-new-private-key"
+
+        def rotate(typed_key):
+            monkeypatch.setattr(f"{rotate_secret_key.__name__}.getpass", lambda _: typed_key)
+            output = StringIO()
+            call_command("rotate_secret_key", stdout=output)
+            return [int(line.split(": ")[1]) for line in output.getvalue().splitlines()[:3]]
+
+        assert rotate("not-the-old-key") == [0, 0, 5]
+        assert rotate(old_key) == [5, 0, 0]
+        assert rotate(old_key) == [0, 5, 0]
+
+        api = APIClient()
+        login = {"username": alex.username, "password": PASSWORD}
+        assert api.post(f"{ACCOUNTS_URL}login/", login).status_code == 200
+        (friend,) = api.get("/backend/api/friends/").data
+        assert (friend["display_name"], friend["nickname"]) == ("Mitu", "Mitu from Dhaka")
