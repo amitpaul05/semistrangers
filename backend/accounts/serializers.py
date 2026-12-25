@@ -2,6 +2,8 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
+from core.serializers import DecryptedCharField
+
 from .models import User
 from .services import SignUpStrategy
 
@@ -18,6 +20,11 @@ class PasswordRulesMixin:
 
 
 class UserSerializer(serializers.ModelSerializer):
+    """Only for the account's owner."""
+
+    username = DecryptedCharField()
+    display_name = DecryptedCharField()
+
     class Meta:
         model = User
         fields = ("username", "display_name", "friend_code")

@@ -10,7 +10,7 @@ from django.contrib.auth import BACKEND_SESSION_KEY, HASH_SESSION_KEY, SESSION_K
 from django.contrib.auth.hashers import make_password
 from django.contrib.sessions.backends.db import SessionStore as DatabaseSessionStore
 from django.contrib.sessions.models import Session
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from rest_framework.test import APIClient
@@ -38,7 +38,14 @@ class TestSignUpAndLogin(ApiTestCase):
         assert set(response.data["user"]) == {"username", "display_name", "friend_code"}
         assert response.data["user"]["username"] == "alex_ctg"
         assert api.get(f"{ACCOUNTS_URL}session/").data["user"]["display_name"] == "Alex"
-        assert "alex_ctg" not in self.saved_value(User.objects.get(), "username")
+        user = User.objects.get()
+        assert "alex_ctg" not in self.saved_value(user, "username")
+        for person in (user, User(username="alex_ctg", display_name="Alex")):
+            assert not {"alex_ctg", "Alex"} & {str(value) for value in vars(person).values()}
+            assert person.username.decrypt() == "alex_ctg"
+            assert person.display_name.decrypt() == "Alex"
+        with pytest.raises(CommandError):
+            call_command("dumpdata", "accounts.user", stdout=StringIO())
 
         fresh_window = APIClient()
         assert fresh_window.get(f"{ACCOUNTS_URL}session/").data["user"] is None
@@ -60,7 +67,7 @@ class TestSignUpAndLogin(ApiTestCase):
         self.allow_notifications(api, "phone")
         self.allow_notifications(fresh_window, "laptop")
         assert fresh_window.post(f"{ACCOUNTS_URL}logout/").status_code == 204
-        assert PushDevice.objects.get().endpoint.endswith("/phone")
+        assert PushDevice.objects.get().endpoint.decrypt().endswith("/phone")
         assert fresh_window.get(f"{ACCOUNTS_URL}session/").data["user"] is None
         assert Session.objects.count() == 1
 
@@ -102,7 +109,7 @@ class TestSignUpAndLogin(ApiTestCase):
         user = UserFactory()
 
         known = api.post(
-            f"{ACCOUNTS_URL}login/", {"username": user.username, "password": "wrong"}
+            f"{ACCOUNTS_URL}login/", {"username": user.username.decrypt(), "password": "wrong"}
         )
         unknown = api.post(
             f"{ACCOUNTS_URL}login/", {"username": "nobody", "password": "wrong"}
@@ -118,7 +125,7 @@ class TestSignUpAndLogin(ApiTestCase):
         statuses = [
             api.post(
                 f"{ACCOUNTS_URL}login/",
-                {"username": user.username, "password": "wrong"},
+                {"username": user.username.decrypt(), "password": "wrong"},
                 headers={"X-Forwarded-For": f"10.0.0.{attempt}"},
             ).status_code
             for attempt in range(3)
@@ -163,7 +170,9 @@ class TestRecovery(ApiTestCase):
         user = UserFactory()
         payload = {"recovery_code": "AAAA-BBBB-CCCC", "new_password": "window-light-7"}
 
-        known = api.post(f"{ACCOUNTS_URL}recover/", {**payload, "username": user.username})
+        known = api.post(
+            f"{ACCOUNTS_URL}recover/", {**payload, "username": user.username.decrypt()}
+        )
         unknown = api.post(f"{ACCOUNTS_URL}recover/", {**payload, "username": "nobody"})
 
         assert known.status_code == unknown.status_code == 400
@@ -194,11 +203,25 @@ class TestAdmin(ApiTestCase):
 
         user = User.objects.get(username="mitu_dhk")
         reset = {"usable_password": "true", "password1": "new-lamp-88", "password2": "new-lamp-88"}
-        url = f"/backend/admin/accounts/user/{user.pk}/password/"
+        users_url = "/backend/admin/accounts/user/"
+        change_url = f"{users_url}{user.pk}/change/"
+        url = f"{users_url}{user.pk}/password/"
 
+        for page_url in (users_url, change_url, url, f"{users_url}{user.pk}/history/"):
+            page = client.get(page_url).content.decode()
+            assert not [name for name in ("mitu_dhk", "Mitu", "root_admin") if name in page]
+            if page_url in (users_url, change_url):
+                assert self.saved_value(user, "username") in page
+                assert self.saved_value(user, "display_name") in page
+
+        change = {"is_active": "on", "username": "changed", "display_name": "Changed"}
+        assert client.post(change_url, change).status_code == 302
+        too_similar = {**reset, "password1": "mitu_dhk1", "password2": "mitu_dhk1"}
+        assert client.post(url, too_similar).status_code == 200
         assert client.post(url, reset).status_code == 302
         user.refresh_from_db()
         assert user.check_password("new-lamp-88")
+        assert (user.username.decrypt(), user.display_name.decrypt()) == ("mitu_dhk", "Mitu")
 
 
 @pytest.mark.django_db
@@ -299,7 +322,8 @@ class TestSecretKey(ApiTestCase):
         assert rotate(old_key) == [0, 5, 0]
 
         api = APIClient()
-        login = {"username": alex.username, "password": PASSWORD}
+        alex.refresh_from_db()
+        login = {"username": alex.username.decrypt(), "password": PASSWORD}
         assert api.post(f"{ACCOUNTS_URL}login/", login).status_code == 200
         (friend,) = api.get("/backend/api/friends/").data
         assert (friend["display_name"], friend["nickname"]) == ("Mitu", "Mitu from Dhaka")

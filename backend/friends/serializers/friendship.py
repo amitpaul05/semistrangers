@@ -37,13 +37,13 @@ class FriendshipSerializer(serializers.ModelSerializer):
         return "outgoing" if friendship.requester_id == self.viewer.pk else "incoming"
 
     def get_display_name(self, friendship) -> str:
-        return friendship.other(self.viewer).display_name
+        return friendship.other(self.viewer).display_name.decrypt()
 
     def get_friend_code(self, friendship) -> str:
         return friendship.other(self.viewer).friend_code
 
     def get_nickname(self, friendship) -> str:
-        return getattr(friendship, friendship.nickname_field(self.viewer))
+        return getattr(friendship, friendship.nickname_field(self.viewer)).decrypt()
 
     def get_last_online(self, friendship) -> datetime | None:
         """Only for friends: knowing someone's code must not reveal when they are around."""
