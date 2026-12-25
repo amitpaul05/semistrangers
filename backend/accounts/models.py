@@ -61,6 +61,11 @@ class User(AbstractBaseUser, PermissionsMixin):
     class Meta:
         ordering = ("-date_joined",)
 
+    def clean(self):
+        # Django would normalize the encrypted text and damage it.
+        if self.username:
+            self.username = self.normalize_username(self.username.decrypt())
+
     def __str__(self):
         # The admin history keeps this text, so it must not be the private username.
         return self.friend_code

@@ -54,8 +54,11 @@ class PushSender:
         try:
             webpush(
                 {
-                    "endpoint": device.endpoint,
-                    "keys": {"p256dh": device.p256dh, "auth": device.auth},
+                    "endpoint": device.endpoint.decrypt(),
+                    "keys": {
+                        "p256dh": device.p256dh.decrypt(),
+                        "auth": device.auth.decrypt(),
+                    },
                 },
                 data,
                 vapid_private_key=Vapid02(PushKeys.private_key()),

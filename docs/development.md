@@ -40,6 +40,14 @@ docker compose cp api:/app/<app>/migrations/. backend/<app>/migrations/
 2. Create `.env` next to `docker-compose.yaml` with `NEXT_PUBLIC_API_URL=` (empty).
 3. `docker compose up -d --build`
 
+## Encrypted fields
+
+Usernames, display names, nicknames and notification addresses stay encrypted in Python too:
+`user.display_name` prints encrypted text in the admin, the API, logs and templates. Call
+`user.display_name.decrypt()`, or use `DecryptedCharField` in a serializer, only where a person is
+meant to read it. Setting a field takes plain text as usual. Use `pg_dump` for backups, because
+`dumpdata` refuses these fields.
+
 ## Change the secret key
 
 Usernames, display names and nicknames are encrypted with `SECRET_KEY`. After changing it, nobody
