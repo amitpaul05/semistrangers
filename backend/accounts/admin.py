@@ -8,14 +8,21 @@ from .models import User
 class UserAdmin(BaseUserAdmin):
     """Staff see names the way they see passwords: only encrypted."""
 
-    list_display = ("friend_code", "username", "display_name", "is_active", "date_joined")
-    list_filter = ("is_active", "is_staff", "date_joined")
+    list_display = (
+        "friend_code",
+        "username",
+        "display_name",
+        "is_guest",
+        "is_active",
+        "date_joined",
+    )
+    list_filter = ("is_guest", "is_active", "is_staff", "date_joined")
     search_fields = ("=username", "friend_code")
     ordering = ("-date_joined",)
-    readonly_fields = ("friend_code", "last_login", "last_online", "date_joined")
+    readonly_fields = ("friend_code", "is_guest", "last_login", "last_online", "date_joined")
     fieldsets = (
         (None, {"fields": ("username", "password")}),
-        ("Profile", {"fields": ("display_name", "friend_code")}),
+        ("Profile", {"fields": ("display_name", "friend_code", "is_guest")}),
         (
             "Permissions",
             {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")},

@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .serializers import (
+    GuestSerializer,
     LoginSerializer,
     RecoverSerializer,
     SignUpSerializer,
@@ -14,12 +15,14 @@ from .serializers import (
 )
 from .services import (
     AccountError,
+    GuestStrategy,
     LoginStrategy,
     RecoveryStrategy,
     SessionService,
     SignUpStrategy,
 )
 from .throttles import (
+    GuestIPThrottle,
     LoginIPThrottle,
     LoginUsernameThrottle,
     RecoverIPThrottle,
@@ -58,7 +61,7 @@ class EntryView(APIView):
         try:
             result = self.strategy_class(request).enter(**serializer.validated_data)
         except AccountError as exc:
-            return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({exc.field: str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(
             {
                 "user": UserSerializer(result.user).data,
@@ -73,6 +76,13 @@ class SignUpView(EntryView):
     strategy_class = SignUpStrategy
     success_status = status.HTTP_201_CREATED
     throttle_classes = [SignUpIPThrottle]
+
+
+class GuestView(EntryView):
+    serializer_class = GuestSerializer
+    strategy_class = GuestStrategy
+    success_status = status.HTTP_201_CREATED
+    throttle_classes = [GuestIPThrottle]
 
 
 class LoginView(EntryView):

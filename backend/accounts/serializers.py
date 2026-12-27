@@ -27,7 +27,7 @@ class UserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ("username", "display_name", "friend_code")
+        fields = ("username", "display_name", "friend_code", "is_guest")
         read_only_fields = fields
 
 
@@ -50,6 +50,11 @@ class SignUpSerializer(PasswordRulesMixin, serializers.ModelSerializer):
     def validate(self, attrs):
         user = User(username=attrs["username"], display_name=attrs["display_name"])
         return self.check_password_rules(attrs, user)
+
+
+class GuestSerializer(serializers.Serializer):
+    friend_code = serializers.CharField(max_length=20)
+    display_name = serializers.CharField(max_length=30)
 
 
 class LoginSerializer(serializers.Serializer):

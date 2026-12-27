@@ -1,6 +1,7 @@
 from .entry import (
     EntryResult,
     EntryStrategy,
+    GuestStrategy,
     LoginStrategy,
     RecoveryStrategy,
     SignUpStrategy,
@@ -12,6 +13,7 @@ __all__ = (
     "AccountError",
     "EntryResult",
     "EntryStrategy",
+    "GuestStrategy",
     "LoginStrategy",
     "RecoveryStrategy",
     "SessionService",

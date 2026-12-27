@@ -126,6 +126,7 @@ REST_FRAMEWORK = {
     "NUM_PROXIES": 1,
     "DEFAULT_THROTTLE_RATES": {
         "signup_ip": os.environ.get("SIGNUP_IP_RATE", "30/hour"),
+        "guest_ip": os.environ.get("GUEST_IP_RATE", "60/hour"),
         "login_ip": os.environ.get("LOGIN_IP_RATE", "200/hour"),
         "login_username": os.environ.get("LOGIN_USERNAME_RATE", "20/hour"),
         "recover_ip": os.environ.get("RECOVER_IP_RATE", "50/hour"),

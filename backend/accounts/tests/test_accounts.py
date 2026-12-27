@@ -35,7 +35,10 @@ class TestSignUpAndLogin(ApiTestCase):
         response = api.post(f"{ACCOUNTS_URL}signup/", SIGNUP)
 
         assert response.status_code == 201
-        assert set(response.data["user"]) == {"username", "display_name", "friend_code"}
+        assert set(response.data["user"]) == {
+            "username", "display_name", "friend_code", "is_guest"
+        }
+        assert response.data["user"]["is_guest"] is False
         assert response.data["user"]["username"] == "alex_ctg"
         assert api.get(f"{ACCOUNTS_URL}session/").data["user"]["display_name"] == "Alex"
         user = User.objects.get()
@@ -54,7 +57,8 @@ class TestSignUpAndLogin(ApiTestCase):
         )
 
         assert login.status_code == 200
-        assert login.data["user"]["friend_code"] == response.data["user"]["friend_code"]
+        friend_code = login.data["user"]["friend_code"]
+        assert friend_code == response.data["user"]["friend_code"]
 
         saved_keys = set(Session.objects.values_list("session_key", flat=True))
         assert len(saved_keys) == 2
@@ -70,6 +74,26 @@ class TestSignUpAndLogin(ApiTestCase):
         assert PushDevice.objects.get().endpoint.decrypt().endswith("/phone")
         assert fresh_window.get(f"{ACCOUNTS_URL}session/").data["user"] is None
         assert Session.objects.count() == 1
+
+        guest_api = APIClient()
+        for code, name, wrong in (
+            ("ZZZ-ZZZ", "Mitu", "friend_code"),
+            (friend_code, " ", "display_name"),
+        ):
+            details = {"friend_code": code, "display_name": name}
+            refused = guest_api.post(f"{ACCOUNTS_URL}guest/", details)
+            assert (refused.status_code, set(refused.data)) == (400, {wrong})
+        assert User.objects.count() == 1
+
+        guest = guest_api.post(
+            f"{ACCOUNTS_URL}guest/", {"friend_code": friend_code, "display_name": "Mitu"}
+        )
+        assert (guest.status_code, guest.data["recovery_code"]) == (201, None)
+        assert guest.data["user"]["is_guest"] is True
+        assert guest_api.get(f"{ACCOUNTS_URL}session/").data["user"] == guest.data["user"]
+        (request,) = api.get("/backend/api/friends/").data
+        assert (request["display_name"], request["status"]) == ("Mitu", "PENDING")
+        assert not User.objects.get(is_guest=True).has_usable_password()
 
     def test_display_names_repeat_but_usernames_do_not(self, api):
         api.post(f"{ACCOUNTS_URL}signup/", SIGNUP)
@@ -207,6 +231,7 @@ class TestAdmin(ApiTestCase):
         change_url = f"{users_url}{user.pk}/change/"
         url = f"{users_url}{user.pk}/password/"
 
+        assert client.get(users_url, {"is_guest__exact": 1}).context["cl"].result_count == 0
         for page_url in (users_url, change_url, url, f"{users_url}{user.pk}/history/"):
             page = client.get(page_url).content.decode()
             assert not [name for name in ("mitu_dhk", "Mitu", "root_admin") if name in page]

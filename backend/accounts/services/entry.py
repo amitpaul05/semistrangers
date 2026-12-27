@@ -7,6 +7,7 @@ from django.db import IntegrityError, transaction
 
 from accounts.codes import RecoveryCode
 from accounts.models import User
+from friends.services import FriendshipError, FriendshipService
 
 from .exceptions import AccountError
 from .session import SessionService
@@ -55,6 +56,18 @@ class SignUpStrategy(EntryStrategy):
         except IntegrityError as exc:
             raise AccountError(self.TAKEN_MESSAGE) from exc
         return EntryResult(user, self.issue_recovery_code(user))
+
+
+class GuestStrategy(EntryStrategy):
+    """A friend's code and a name are enough to start. Nobody can log in to it later."""
+
+    def resolve(self, friend_code, display_name) -> EntryResult:
+        user = User.objects.create_guest(display_name)
+        try:
+            FriendshipService(user).send_request(friend_code)
+        except FriendshipError as exc:
+            raise AccountError(str(exc), field="friend_code") from exc
+        return EntryResult(user)
 
 
 class LoginStrategy(EntryStrategy):
