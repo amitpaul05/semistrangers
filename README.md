@@ -71,7 +71,7 @@ send passwords or bank details. Your friend can also take a screenshot.
 No, only text and emoji.
 
 **I forgot my password.**
-Tap "I already have one", then "I forgot my password", and enter your recovery code. You get a
+Tap "I already have an account", then "I forgot my password", and enter your recovery code. You get a
 new code afterwards, so save that one too. Without a code we can't get your account back.
 
 **How do I remove or block someone?**

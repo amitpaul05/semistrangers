@@ -9,6 +9,7 @@ const MOST_WINDOWS = 12;
 
 /** Fills the chat side of a wide screen while no chat is open. */
 export function IdlePane() {
+  const { user } = useStore(stores.session);
   const { list, loaded } = useStore(stores.friends);
   const { online } = useStore(stores.lobby);
   const friends = list.filter(({ status }) => status === "ACCEPTED");
@@ -18,7 +19,9 @@ export function IdlePane() {
     if (!friends.length) {
       return {
         title: "No friends yet",
-        text: "Share your code or add someone else's. Your chats open here.",
+        text: user?.is_guest
+          ? "Type someone's code to ask them to chat. Your chats open here."
+          : "Share your code or add someone else's. Your chats open here.",
       };
     }
     if (!present.length) {

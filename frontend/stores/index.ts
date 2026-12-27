@@ -1,3 +1,5 @@
+import type { EntryValues } from "@/services/account.service";
+
 import { ChatStore } from "./chat.store";
 import { FriendsStore } from "./friends.store";
 import { LobbyStore } from "./lobby.store";
@@ -23,18 +25,28 @@ class AppStores {
     onFriendsChanged: () => this.loadFriends(),
     onFriendSeen: (friend, lastOnline) => this.friends.seen(friend, lastOnline),
     onNotice: (message) => this.toast.show(message),
-    onReady: () => this.answerNotification(),
+    onReady: () => {
+      this.answerNotification();
+      void this.askFirstFriend();
+    },
   });
 
   /** The friend whose notification opened this page. */
   private notifiedBy: number | null = null;
   private activeUsername: string | null = null;
+  /** A guest arrives with a request that still has to be asked. */
+  private hasFirstRequest = false;
 
   start(): () => void {
     const unsubscribe = this.session.subscribe(() => this.followSession());
     this.readNotification();
     void this.session.refresh();
     return unsubscribe;
+  }
+
+  async enter<Way extends keyof EntryValues>(way: Way, values: EntryValues[Way]): Promise<void> {
+    await this.session.enter(way, values);
+    this.hasFirstRequest = way === "guest";
   }
 
   /** Whoever types a code wants to talk, so this asks right away. */
@@ -63,6 +75,13 @@ class AppStores {
       this.friends.clear();
       this.notifications.close();
     }
+  }
+
+  private async askFirstFriend(): Promise<void> {
+    if (!this.hasFirstRequest) return;
+    this.hasFirstRequest = false;
+    await this.toast.guard(() => this.friends.load());
+    this.friends.state.list.forEach(({ id }) => this.lobby.invite(id));
   }
 
   private readNotification(): void {

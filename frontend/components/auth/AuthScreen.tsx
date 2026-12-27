@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { CodeForm } from "@/components/friends/CodeForm";
 import { InfoLinks } from "@/components/info/InfoLinks";
 import { Button } from "@/components/ui/Button";
 import { ElasticScroll } from "@/components/ui/ElasticScroll";
@@ -16,6 +17,7 @@ type Way = keyof EntryValues;
 
 const TITLES: Record<Way, string> = {
   signup: "Create your account",
+  guest: "What should they call you?",
   login: "Log in",
   recover: "Use your recovery code",
 };
@@ -23,6 +25,12 @@ const TITLES: Record<Way, string> = {
 /** Laid out by CSS alone, because it is shown before any JavaScript has run. */
 export function AuthScreen() {
   const [way, setWay] = useState<Way | null>(null);
+  const [friendCode, setFriendCode] = useState("");
+
+  const askName = async (code: string) => {
+    setFriendCode(code);
+    setWay("guest");
+  };
 
   return (
     <main className="flex h-full flex-col wide:flex-row">
@@ -41,8 +49,8 @@ export function AuthScreen() {
                 Find each other again
               </h1>
               <p className="mt-2 text-[17px] leading-6 text-soft">
-                For two people who met once on Two Strangers or another anonymous chat. Swap codes,
-                see when the other one is around, and talk. When you leave, the chat is gone.
+                For two people who met once on Two Strangers or another anonymous chat. When you
+                leave, the chat is gone.
               </p>
               <p className="mt-2 text-[13px] leading-[18px] text-faint">
                 Not connected to Two Strangers.
@@ -54,17 +62,18 @@ export function AuthScreen() {
           </ElasticScroll>
         </div>
         <div className="safe-bottom mx-auto w-full max-w-lg space-y-2 px-4 pt-4 wide:max-w-md wide:pt-8">
-          <Button tone="primary" wide onClick={() => setWay("signup")}>
-            Create account
+          <CodeForm label="Got a code? Type it here" onSubmit={askName} />
+          <Button wide onClick={() => setWay("signup")}>
+            Create account and get my code
           </Button>
           <Button tone="plain" wide onClick={() => setWay("login")}>
-            I already have one
+            I already have an account
           </Button>
         </div>
       </div>
 
       <Sheet open={way !== null} title={way ? TITLES[way] : ""} onClose={() => setWay(null)}>
-        {way && <EntryForm key={way} way={way} />}
+        {way && <EntryForm key={way} way={way} initial={{ friend_code: friendCode }} />}
         {way === "login" && (
           <Button tone="plain" wide onClick={() => setWay("recover")}>
             I forgot my password

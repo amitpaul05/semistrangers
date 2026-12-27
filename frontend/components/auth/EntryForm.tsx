@@ -2,6 +2,7 @@
 
 import type { ComponentProps } from "react";
 
+import { FRIEND_CODE } from "@/components/friends/CodeForm";
 import { Form } from "@/components/ui/Form";
 import { NEW_PASSWORD_RULES, RULES } from "@/lib/validation";
 import type { EntryValues } from "@/services/account.service";
@@ -16,6 +17,14 @@ const USERNAME = {
   autoComplete: "username",
   maxLength: 30,
 };
+const NAME = {
+  label: "Name",
+  required: "Enter a name your friends will see.",
+  hint: "This is what friends see. It doesn't have to be real.",
+  autoComplete: "nickname",
+  autoCapitalize: "words",
+  maxLength: 30,
+};
 const PASSWORD = { type: "password", maxLength: 128 };
 
 const FORMS: Record<Way, { submitLabel: string; fields: Fields }> = {
@@ -28,14 +37,7 @@ const FORMS: Record<Way, { submitLabel: string; fields: Fields }> = {
         rules: [RULES.username],
         hint: "Private. You only use it to log in.",
       },
-      display_name: {
-        label: "Name",
-        required: "Enter a name your friends will see.",
-        hint: "This is what friends see. It doesn't have to be real.",
-        autoComplete: "nickname",
-        autoCapitalize: "words",
-        maxLength: 30,
-      },
+      display_name: NAME,
       password: {
         ...PASSWORD,
         label: "Password",
@@ -44,6 +46,13 @@ const FORMS: Record<Way, { submitLabel: string; fields: Fields }> = {
         hint: "At least 8 characters.",
         autoComplete: "new-password",
       },
+    },
+  },
+  guest: {
+    submitLabel: "Ask to chat",
+    fields: {
+      friend_code: FRIEND_CODE,
+      display_name: { ...NAME, label: "Your name", hint: "It doesn't have to be real." },
     },
   },
   login: {
@@ -84,13 +93,19 @@ const FORMS: Record<Way, { submitLabel: string; fields: Fields }> = {
   },
 };
 
-export function EntryForm({ way }: { way: Way }) {
+interface EntryFormProps {
+  way: Way;
+  initial?: Record<string, string>;
+}
+
+export function EntryForm({ way, initial }: EntryFormProps) {
   const { fields, submitLabel } = FORMS[way];
   return (
     <Form
       fields={fields}
+      initial={initial}
       submitLabel={submitLabel}
-      onSubmit={(values) => stores.session.enter(way, values as unknown as EntryValues[Way])}
+      onSubmit={(values) => stores.enter(way, values as unknown as EntryValues[Way])}
     />
   );
 }

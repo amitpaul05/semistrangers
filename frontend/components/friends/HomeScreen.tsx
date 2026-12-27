@@ -24,6 +24,7 @@ import { OwnCode } from "./OwnCode";
 type OpenSheet = "add" | "account" | null;
 
 export function HomeScreen() {
+  const { user } = useStore(stores.session);
   const { list, loaded } = useStore(stores.friends);
   const { online, connected, roomElsewhere } = useStore(stores.lobby);
   const { room, ending } = useStore(stores.chat);
@@ -31,6 +32,8 @@ export function HomeScreen() {
   const [sheet, setSheet] = useState<OpenSheet>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
+  const isGuest = !!user?.is_guest;
+  const addLabel = isGuest ? "Got another code?" : "Add a friend";
   const accepted = list.filter(({ status }) => status === "ACCEPTED");
   // A locked phone drops off, but the person you are chatting with has not gone.
   const isAround = ({ id }: Friend) => online.has(id) || (!ending && room?.friend === id);
@@ -86,10 +89,10 @@ export function HomeScreen() {
             </div>
           )}
           <div className="space-y-3">
-            <OwnCode />
+            {!isGuest && <OwnCode />}
             <NotificationSwitch />
           </div>
-          {loaded && !groups.length && <NoFriends />}
+          {loaded && !groups.length && <NoFriends isGuest={isGuest} />}
           {groups.map(({ title, friends }) => (
             <div key={title} className="friend-rows">
               <ListGroup title={title} presses="tap">
@@ -105,11 +108,11 @@ export function HomeScreen() {
       <div className="safe-bottom mx-auto w-full max-w-lg px-4 pt-3">
         <Button tone="primary" wide onClick={() => setSheet("add")}>
           <Icon name="personAdd" size={22} />
-          Add a friend
+          {addLabel}
         </Button>
       </div>
 
-      <AddFriendSheet open={sheet === "add"} onClose={() => setSheet(null)} />
+      <AddFriendSheet open={sheet === "add"} title={addLabel} onClose={() => setSheet(null)} />
       <AccountSheet open={sheet === "account"} onClose={() => setSheet(null)} />
       <FriendSheet
         friend={list.find(({ id }) => id === selectedId)}
@@ -120,11 +123,13 @@ export function HomeScreen() {
   );
 }
 
-function NoFriends() {
+function NoFriends({ isGuest }: { isGuest: boolean }) {
   return (
     <p className="px-4 text-[17px] leading-6 text-soft">
-      Send your code to someone you liked talking to, or add theirs. When they come online, their
-      window lights up here.
+      {isGuest
+        ? "Type the code of someone you liked talking to."
+        : "Send your code to someone you liked talking to, or add theirs."}{" "}
+      When they come online, their window lights up here.
     </p>
   );
 }

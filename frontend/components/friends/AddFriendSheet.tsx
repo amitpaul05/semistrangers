@@ -1,36 +1,25 @@
 "use client";
 
-import { Form } from "@/components/ui/Form";
 import { Sheet } from "@/components/ui/Sheet";
-import { RULES } from "@/lib/validation";
 import { stores } from "@/stores";
+
+import { CodeForm } from "./CodeForm";
 
 interface AddFriendSheetProps {
   open: boolean;
+  title: string;
   onClose: () => void;
 }
 
-const FIELDS = {
-  friend_code: {
-    label: "Their code",
-    required: "Enter your friend's code.",
-    rules: [RULES.friendCode],
-    placeholder: "X9K-2M4",
-    autoComplete: "off",
-    maxLength: 9,
-    format: (value: string) => value.toUpperCase(),
-  },
-};
-
-export function AddFriendSheet({ open, onClose }: AddFriendSheetProps) {
-  const submit = async ({ friend_code }: Record<"friend_code", string>) => {
-    await stores.addFriend(friend_code);
+export function AddFriendSheet({ open, title, onClose }: AddFriendSheetProps) {
+  const submit = async (friendCode: string) => {
+    await stores.addFriend(friendCode);
     onClose();
   };
 
   return (
-    <Sheet open={open} title="Add a friend" onClose={onClose}>
-      <Form fields={FIELDS} submitLabel="Ask to chat" onSubmit={submit} />
+    <Sheet open={open} title={title} onClose={onClose}>
+      <CodeForm onSubmit={submit} />
     </Sheet>
   );
 }

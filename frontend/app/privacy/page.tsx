@@ -60,7 +60,7 @@ const SECTIONS = [
       {
         question: "I forgot my password. What now?",
         answer:
-          "Tap \"I already have one\", then \"I forgot my password\", and enter your recovery code. You get a new code afterwards, so save that one too. Without a code we can't get your account back.",
+          "Tap \"I already have an account\", then \"I forgot my password\", and enter your recovery code. You get a new code afterwards, so save that one too. Without a code we can't get your account back.",
       },
       {
         question: "Can I delete my account?",
