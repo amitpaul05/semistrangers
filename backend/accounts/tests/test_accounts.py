@@ -101,7 +101,7 @@ class TestSignUpAndLogin(ApiTestCase):
         details = {"friend_code": alex.friend_code, "display_name": "Mitu"}
         assert api.post(f"{ACCOUNTS_URL}guest/", details).status_code == 201
         assert api.post(f"{ACCOUNTS_URL}logout/").status_code == 204
-        assert not User.objects.filter(is_guest=True).exists()
+        assert User.objects.filter(is_guest=True).exists()
         guest = api.post(f"{ACCOUNTS_URL}guest/", details).data["user"]
         session_key = api.cookies[settings.SESSION_COOKIE_NAME].value
         self.allow_notifications(api)

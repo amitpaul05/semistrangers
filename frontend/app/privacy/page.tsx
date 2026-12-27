@@ -55,7 +55,7 @@ const SECTIONS = [
       {
         question: "Do I need an account?",
         answer:
-          "Not to answer someone. Their code and a name are enough, but your friends are then only in that one browser. If you clear it, or close a private window, you can't get back to them. We delete that account when you log out or stay away for 90 days. Choose a username and password to keep your friends.",
+          "Not to answer someone. Their code and a name are enough, but your friends are then only in that one browser. If you clear it, or close a private window, you can't get back to them. We delete that account when you stay away for 90 days. Choose a username and password to keep your friends.",
       },
       {
         question: "How do I remove or block someone?",

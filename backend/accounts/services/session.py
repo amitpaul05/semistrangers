@@ -32,11 +32,8 @@ class SessionService:
         self.request.session.save()
 
     def close(self) -> None:
-        user_id = self.request.user.pk
         session_key = self.request.session.session_key
         logout(self.request)
         if session_key:
             SocketNotifier.revoke_session(session_key)
             PushDeviceService.remove_session(session_key)
-        # Without a password nobody could open a guest's account again.
-        User.objects.filter(pk=user_id, is_guest=True).delete()

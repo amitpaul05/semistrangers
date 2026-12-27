@@ -49,8 +49,8 @@ any time.
 ## Questions
 
 **Do I need an account?**
-Not to answer someone who gave you a code. But without one, you lose your friends when you log out,
-clear your browser, close a private window or stay away for 90 days.
+Not to answer someone who gave you a code. But without one, you lose your friends when you clear
+your browser, close a private window or stay away for 90 days.
 
 **Can I message someone who is offline?**
 You can ask them to chat if they turned on notifications. They get one that says you want to chat
