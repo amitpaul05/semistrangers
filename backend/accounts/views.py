@@ -2,11 +2,12 @@ from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import status
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .serializers import (
+    GuestSerializer,
     LoginSerializer,
     RecoverSerializer,
     SignUpSerializer,
@@ -14,12 +15,15 @@ from .serializers import (
 )
 from .services import (
     AccountError,
+    GuestStrategy,
     LoginStrategy,
     RecoveryStrategy,
+    SaveGuestStrategy,
     SessionService,
     SignUpStrategy,
 )
 from .throttles import (
+    GuestIPThrottle,
     LoginIPThrottle,
     LoginUsernameThrottle,
     RecoverIPThrottle,
@@ -38,8 +42,10 @@ class SessionView(APIView):
         responses=inline_serializer("Session", {"user": UserSerializer(allow_null=True)})
     )
     def get(self, request):
-        user = UserSerializer(request.user).data if request.user.is_authenticated else None
-        return Response({"user": user})
+        if not request.user.is_authenticated:
+            return Response({"user": None})
+        SessionService(request).renew()
+        return Response({"user": UserSerializer(request.user).data})
 
 
 # DRF only enforces CSRF for logged-in users, which would leave these open to login CSRF.
@@ -58,7 +64,7 @@ class EntryView(APIView):
         try:
             result = self.strategy_class(request).enter(**serializer.validated_data)
         except AccountError as exc:
-            return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({exc.field: str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(
             {
                 "user": UserSerializer(result.user).data,
@@ -72,6 +78,20 @@ class SignUpView(EntryView):
     serializer_class = SignUpSerializer
     strategy_class = SignUpStrategy
     success_status = status.HTTP_201_CREATED
+    throttle_classes = [SignUpIPThrottle]
+
+
+class GuestView(EntryView):
+    serializer_class = GuestSerializer
+    strategy_class = GuestStrategy
+    success_status = status.HTTP_201_CREATED
+    throttle_classes = [GuestIPThrottle]
+
+
+class SaveGuestView(EntryView):
+    permission_classes = [IsAuthenticated]
+    serializer_class = SignUpSerializer
+    strategy_class = SaveGuestStrategy
     throttle_classes = [SignUpIPThrottle]
 
 

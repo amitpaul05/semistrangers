@@ -31,6 +31,12 @@ class SignUpIPThrottle(IPThrottle):
     scope = "signup_ip"
 
 
+class GuestIPThrottle(IPThrottle):
+    """Also keeps friend codes from being guessed. Many phones can share one address."""
+
+    scope = "guest_ip"
+
+
 class LoginIPThrottle(IPThrottle):
     scope = "login_ip"
 

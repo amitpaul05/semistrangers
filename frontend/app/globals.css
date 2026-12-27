@@ -24,6 +24,7 @@
   --silhouette: rgb(74 44 4 / 0.72);
   --silhouette-dark: rgb(0 0 0 / 0.28);
   --sidebar: clamp(320px, 28vw, 400px);
+  scrollbar-color: var(--line-strong) transparent;
 }
 
 @media (prefers-color-scheme: dark) {

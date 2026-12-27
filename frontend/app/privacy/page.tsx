@@ -53,6 +53,11 @@ const SECTIONS = [
     title: "Your account",
     questions: [
       {
+        question: "Do I need an account?",
+        answer:
+          "Not to answer someone. Their code and a name are enough, but your friends are then only in that one browser. If you clear it, or close a private window, you can't get back to them. We delete that account when you stay away for 90 days. Choose a username and password to keep your friends.",
+      },
+      {
         question: "How do I remove or block someone?",
         answer:
           "Tap their name on the Friends page. You disappear from each other's lists, and they aren't told why.",
@@ -60,7 +65,7 @@ const SECTIONS = [
       {
         question: "I forgot my password. What now?",
         answer:
-          "Tap \"I already have one\", then \"I forgot my password\", and enter your recovery code. You get a new code afterwards, so save that one too. Without a code we can't get your account back.",
+          "Tap \"I already have an account\", then \"I forgot my password\", and enter your recovery code. You get a new code afterwards, so save that one too. Without a code we can't get your account back.",
       },
       {
         question: "Can I delete my account?",

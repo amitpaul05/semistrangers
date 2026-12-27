@@ -32,11 +32,15 @@ export function FriendRow({ friend, onSelect }: FriendRowProps) {
   const asking = invite?.direction === "outgoing";
   const reconnecting = isPartner && partnerAway;
   const isOnline = online.has(friend.id) && !reconnecting;
-  const isRequest = friend.status === "PENDING" && friend.direction === "incoming";
+  const isPending = friend.status === "PENDING";
+  const isRequest = isPending && friend.direction === "incoming";
+  const answered = answer && ` · ${ANSWER_LABELS[answer.reason]}`;
   const detail = () => {
+    // Whether they are online stays private until they accept.
+    if (asking && isPending) return "Waiting for them to accept";
     if (asking) return isOnline ? "Asking" : "Notification sent";
     // Two friends can share a name, so the code helps to tell a request apart.
-    if (friend.status === "PENDING") return friend.friend_code;
+    if (isPending) return [friend.friend_code, answered];
     return (
       <StatusLabel
         online={isOnline}
@@ -44,7 +48,7 @@ export function FriendRow({ friend, onSelect }: FriendRowProps) {
         away={reconnecting ? "Waiting for them" : LastOnline.describe(friend.last_online, now)}
       >
         {friend.nickname && ` · ${friend.display_name}`}
-        {answer && ` · ${ANSWER_LABELS[answer.reason]}`}
+        {answered}
       </StatusLabel>
     );
   };
@@ -88,6 +92,11 @@ export function FriendRow({ friend, onSelect }: FriendRowProps) {
       {asking && (
         <Button compact onClick={() => stores.lobby.cancel(friend.id)}>
           Cancel
+        </Button>
+      )}
+      {isPending && !isRequest && !invite && !chatting && (
+        <Button compact onClick={() => stores.lobby.invite(friend.id)}>
+          Ask again
         </Button>
       )}
       {(isOnline || friend.reachable) && !invite && !chatting && (

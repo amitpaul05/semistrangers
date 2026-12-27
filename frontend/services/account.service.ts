@@ -4,6 +4,8 @@ export interface User {
   username: string;
   display_name: string;
   friend_code: string;
+  /** Has no username or password yet, so only this browser can open the account. */
+  is_guest: boolean;
 }
 
 export interface Entry {
@@ -14,6 +16,8 @@ export interface Entry {
 export interface EntryValues {
   login: { username: string; password: string };
   signup: { username: string; display_name: string; password: string };
+  guest: { friend_code: string; display_name: string };
+  save: { username: string; display_name: string; password: string };
   recover: { username: string; recovery_code: string; new_password: string };
 }
 

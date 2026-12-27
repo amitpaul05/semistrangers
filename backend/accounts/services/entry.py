@@ -7,6 +7,7 @@ from django.db import IntegrityError, transaction
 
 from accounts.codes import RecoveryCode
 from accounts.models import User
+from friends.services import FriendshipError, FriendshipService
 
 from .exceptions import AccountError
 from .session import SessionService
@@ -28,8 +29,11 @@ class EntryStrategy(ABC):
     @transaction.atomic
     def enter(self, **credentials) -> EntryResult:
         result = self.resolve(**credentials)
-        SessionService(self.request).open(result.user)
+        self.open_session(result.user)
         return result
+
+    def open_session(self, user: User) -> None:
+        SessionService(self.request).open(user)
 
     @abstractmethod
     def resolve(self, **credentials) -> EntryResult:
@@ -55,6 +59,43 @@ class SignUpStrategy(EntryStrategy):
         except IntegrityError as exc:
             raise AccountError(self.TAKEN_MESSAGE) from exc
         return EntryResult(user, self.issue_recovery_code(user))
+
+
+class GuestStrategy(EntryStrategy):
+    """A friend's code and a name are enough to start. Nobody can log in to it later."""
+
+    def resolve(self, friend_code, display_name) -> EntryResult:
+        user = User.objects.create_guest(display_name)
+        try:
+            FriendshipService(user).send_request(friend_code)
+        except FriendshipError as exc:
+            raise AccountError(str(exc), field="friend_code") from exc
+        return EntryResult(user)
+
+
+class SaveGuestStrategy(EntryStrategy):
+    """Turns the guest in this browser into an account that can log in anywhere."""
+
+    NOT_A_GUEST_MESSAGE = "This account is already saved."
+
+    def resolve(self, username, display_name, password) -> EntryResult:
+        user = User.objects.select_for_update().get(pk=self.request.user.pk)
+        if not user.is_guest:
+            raise AccountError(self.NOT_A_GUEST_MESSAGE)
+        user.username = username
+        user.display_name = display_name
+        user.is_guest = False
+        # `set_password` would count as a password change and close the chat they are in.
+        user.password = make_password(password)
+        try:
+            with transaction.atomic():
+                user.save(update_fields=["username", "display_name", "is_guest", "password"])
+        except IntegrityError as exc:
+            raise AccountError(SignUpStrategy.TAKEN_MESSAGE, field="username") from exc
+        return EntryResult(user, self.issue_recovery_code(user))
+
+    def open_session(self, user: User) -> None:
+        SessionService(self.request).keep(user)
 
 
 class LoginStrategy(EntryStrategy):

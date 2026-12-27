@@ -5,16 +5,20 @@ export const metadata = pageMetadata("/how-it-works");
 
 const STEPS = [
   {
-    title: "Create an account",
-    text: "Pick a username, a name and a password. We don't ask for your email or phone number, and the name doesn't have to be real. Save the recovery code you get. It's the only way back in if you forget your password.",
+    title: "One of you gets a code",
+    text: "Create an account and you get a short code, like K7M-4QX. We don't ask for your email or phone number, and the name doesn't have to be real. Save the recovery code too. It's the only way back in if you forget your password.",
   },
   {
-    title: "Swap codes before you leave",
-    text: "Everyone gets a short code, like K7M-4QX. While you're still in the anonymous chat, send yours or ask for theirs. You can't search for people here by name, so without a code you can't find each other later.",
+    title: "Share it before you leave",
+    text: "Send your code while you're still in the anonymous chat. You can't search for people here by name, so without a code you can't find each other later. Check the other site's rules first, because some don't allow it.",
   },
   {
-    title: "Add each other",
-    text: "Only one of you has to type the other's code. The other one taps Accept, and you're friends.",
+    title: "The other one types it",
+    text: "They need no account, only the code and a name. You tap Accept, and the chat opens. You're friends from then on.",
+  },
+  {
+    title: "Keep your friends",
+    text: "Without an account, your friends are only in that one browser. Choose a username and password to keep them, and to get a code of your own.",
   },
   {
     title: "See when they're around",

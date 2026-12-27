@@ -5,6 +5,7 @@ import { useEffect } from "react";
 
 import { AuthScreen } from "@/components/auth/AuthScreen";
 import { RecoveryCodeSheet } from "@/components/auth/RecoveryCodeSheet";
+import { SaveAccountSheet } from "@/components/auth/SaveAccountSheet";
 import { ChatScreen } from "@/components/chat/ChatScreen";
 import { HomeScreen } from "@/components/friends/HomeScreen";
 import { IdlePane } from "@/components/friends/IdlePane";
@@ -76,6 +77,7 @@ export function App() {
             )}
           </AnimatePresence>
 
+          <SaveAccountSheet />
           <RecoveryCodeSheet />
           <Toast />
         </Overlays>

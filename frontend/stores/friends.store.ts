@@ -27,6 +27,12 @@ export class FriendsStore extends Store<FriendsState> {
     return FriendsStore.nameOf(this.find(id));
   }
 
+  /** The friend someone would miss most: usually the only one they have. */
+  get firstName(): string | null {
+    const friend = this.state.list.find(({ status }) => status === "ACCEPTED");
+    return friend ? FriendsStore.nameOf(friend) : null;
+  }
+
   async load(): Promise<void> {
     const [list, blocked] = await Promise.all([friendships.list(), friendships.blocked()]);
     this.set({ loaded: true, list, blocked });

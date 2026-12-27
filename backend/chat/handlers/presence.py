@@ -30,12 +30,20 @@ class FriendFrameHandler(FrameHandler):
 
     async def handle(self, consumer, friend: int) -> None:
         friend_id = await consumer.friends.friend_id(friend)
-        if friend_id is None:
+        if friend_id is not None:
+            await self.handle_friend(consumer, friend, friend_id)
+            return
+        request = await consumer.friends.request(friend)
+        if request is None:
             raise ChatError(self.NOT_FRIENDS_MESSAGE)
-        await self.handle_friend(consumer, friend, friend_id)
+        await self.handle_request(consumer, request)
 
     async def handle_friend(self, consumer, friendship_id: int, friend_id: int) -> None:
         raise NotImplementedError
+
+    async def handle_request(self, consumer, request) -> None:
+        """They are not friends yet, so an answer must not tell who is around."""
+        await self.handle_friend(consumer, request.pk, request.other_id(consumer.user.pk))
 
     @classmethod
     async def open_room(cls, consumer, friendship_id: int, friend_id: int) -> None:
@@ -99,6 +107,7 @@ class InviteHandler(FriendFrameHandler):
     PENDING_MESSAGE = "You already asked. Give them a moment."
     NOTIFIED_MESSAGE = "They already got a notification. Try again in a few minutes."
     UNREACHABLE_MESSAGE = "They can't be notified right now."
+    ACCEPT_FIRST_MESSAGE = "Accept their request first."
 
     async def handle_friend(self, consumer, friendship_id, friend_id) -> None:
         # Both asked at the same time: that already is a yes from each side.
@@ -135,17 +144,43 @@ class InviteHandler(FriendFrameHandler):
             if not is_connected:
                 await self._give_up_asking(consumer, friendship_id, friend_id)
 
+    async def handle_request(self, consumer, request) -> None:
+        user_id, friend_id = consumer.user.pk, request.addressee_id
+        if request.requester_id != user_id:
+            raise ChatError(self.ACCEPT_FIRST_MESSAGE)
+        if await consumer.invites.seconds_left(request.pk, inviter_id=user_id):
+            raise ChatError(self.PENDING_MESSAGE)
+        if await consumer.rooms.active_for(user_id):
+            raise ChatError(consumer.rooms.BUSY_MESSAGE)
+
+        # Offline, busy or blocked: whoever asks always sees the same.
+        is_welcome = not (
+            await consumer.friends.is_blocked_by(friend_id)
+            or await consumer.rooms.active_for(friend_id)
+        )
+        await self._create_invite(
+            consumer, request.pk, friend_id, settings.CHAT_AWAY_INVITE_SECONDS, is_welcome
+        )
+        notifier = ChatNotifier(request.pk, recipient_id=friend_id)
+        if not is_welcome or not await notifier.can_reach():
+            return
+        if not await consumer.invites.claim_request_notification(request.pk, user_id, friend_id):
+            return
+        if not await notifier.wants_to_chat():
+            await consumer.invites.release_notification(request.pk, user_id)
+
     async def _create_invite(
-        self, consumer, friendship_id: int, friend_id: int, seconds: int
+        self, consumer, friendship_id: int, friend_id: int, seconds: int, tell_friend: bool = True
     ) -> None:
         if not await consumer.invites.create(
             friendship_id, consumer.user.pk, consumer.channel_name, seconds
         ):
             raise ChatError(self.PENDING_MESSAGE)
-        await consumer.channel_layer.group_send(
-            Groups.lobby(friend_id),
-            {"type": "invite.received", "friend": friendship_id, "expires_in": seconds},
-        )
+        if tell_friend:
+            await consumer.channel_layer.group_send(
+                Groups.lobby(friend_id),
+                {"type": "invite.received", "friend": friendship_id, "expires_in": seconds},
+            )
         await consumer.send_json(
             {"type": "invite_sent", "friend": friendship_id, "expires_in": seconds}
         )
@@ -162,6 +197,15 @@ class AcceptHandler(FriendFrameHandler):
 
     async def handle_friend(self, consumer, friendship_id, friend_id) -> None:
         await self.open_room(consumer, friendship_id, friend_id)
+
+    async def handle_request(self, consumer, request) -> None:
+        """One tap makes them friends and opens the chat."""
+        if not await consumer.invites.seconds_left(request.pk, inviter_id=request.requester_id):
+            raise ChatError(consumer.rooms.EXPIRED_MESSAGE)
+        if request.requester_id == consumer.user.pk:
+            raise ChatError(self.NOT_FRIENDS_MESSAGE)
+        await consumer.friends.accept(request)
+        await self.open_room(consumer, request.pk, request.requester_id)
 
 
 class DeclineHandler(FriendFrameHandler):

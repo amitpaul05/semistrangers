@@ -8,11 +8,13 @@ interface SessionState {
   user: User | null;
   /** Held only until the user confirms they saved it. */
   recoveryCode: string | null;
+  /** A guest is choosing a username and password. */
+  saving: boolean;
 }
 
 export class SessionStore extends Store<SessionState> {
   constructor() {
-    super({ status: "loading", user: null, recoveryCode: null });
+    super({ status: "loading", user: null, recoveryCode: null, saving: false });
   }
 
   readonly refresh = async (): Promise<void> => {
@@ -37,8 +39,17 @@ export class SessionStore extends Store<SessionState> {
     this.set({ recoveryCode: null });
   }
 
+  startSaving(): void {
+    this.set({ saving: true });
+  }
+
+  stopSaving(): void {
+    this.set({ saving: false });
+  }
+
   private become(user: User | null, recoveryCode = this.state.recoveryCode): void {
     ReturningVisitor.remember(!!user);
     this.set({ user, status: user ? "in" : "out", recoveryCode: user && recoveryCode });
+    if (!user?.is_guest) this.stopSaving();
   }
 }

@@ -51,13 +51,14 @@ class PresenceConsumer(LiveConsumer):
         was_online = await self.presence.is_online(self.user.pk)
         await self.refresh()
         friends = await self.friends.all()
+        known = friends | await self.friends.requests()
         room = await self.rooms.active_for(self.user.pk)
         await self.send_json(
             {
                 "type": "hello",
                 "online": await self._online(friends),
-                "invites": await self.invites.pending(self.user.pk, friends),
-                "answers": await self.invites.answers(self.user.pk, friends),
+                "invites": await self.invites.pending(self.user.pk, known),
+                "answers": await self.invites.answers(self.user.pk, known),
                 "room": room
                 and {
                     "id": room.id,

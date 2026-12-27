@@ -126,6 +126,7 @@ REST_FRAMEWORK = {
     "NUM_PROXIES": 1,
     "DEFAULT_THROTTLE_RATES": {
         "signup_ip": os.environ.get("SIGNUP_IP_RATE", "30/hour"),
+        "guest_ip": os.environ.get("GUEST_IP_RATE", "60/hour"),
         "login_ip": os.environ.get("LOGIN_IP_RATE", "200/hour"),
         "login_username": os.environ.get("LOGIN_USERNAME_RATE", "20/hour"),
         "recover_ip": os.environ.get("RECOVER_IP_RATE", "50/hour"),
@@ -182,6 +183,8 @@ CHAT_INVITE_SECONDS = 30
 # Someone who gets a notification needs time to notice it. It is also how long the
 # next notification about the same friend has to wait.
 CHAT_AWAY_INVITE_SECONDS = 600
+# People they have not accepted can only cause a notification this often, all together.
+CHAT_REQUEST_NOTIFICATION_SECONDS = 60
 # How long someone who comes back still sees what became of their invite.
 CHAT_ANSWER_SECONDS = 600
 CHAT_MESSAGE_MAX_LENGTH = 500

@@ -16,6 +16,7 @@ export function InviteSheet() {
   const invite = stores.lobby.incoming;
   const friend = invite?.friend ?? null;
   const name = stores.friends.nameById(friend);
+  const isRequest = stores.friends.find(friend)?.status === "PENDING";
 
   useEffect(() => {
     if (friend === null) return;
@@ -41,7 +42,7 @@ export function InviteSheet() {
           <Countdown invite={invite} />
           <div className="space-y-2 pt-6">
             <Button tone="lit" wide onClick={() => stores.lobby.accept(invite.friend)}>
-              Open the chat
+              {isRequest ? "Accept and chat" : "Open the chat"}
             </Button>
             <Button tone="plain" wide onClick={decline}>
               Not now

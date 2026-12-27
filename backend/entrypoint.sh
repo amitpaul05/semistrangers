@@ -3,6 +3,9 @@ set -e
 
 python manage.py migrate --noinput
 
+# Tidying up must never keep the site from starting.
+python manage.py delete_old_guests || echo 'Could not delete old guests.'
+
 # Host Nginx serves this directory through a bind mount, which starts out empty.
 python manage.py collectstatic --noinput
 
