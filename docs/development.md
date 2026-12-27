@@ -48,6 +48,16 @@ Usernames, display names, nicknames and notification addresses stay encrypted in
 meant to read it. Setting a field takes plain text as usual. Use `pg_dump` for backups, because
 `dumpdata` refuses these fields.
 
+## Guests
+
+Someone who types a friend's code gets an account without a password (`is_guest`). It lives in that
+browser until they save it. Logging out deletes it, and so does `delete_old_guests` after 90 days
+away. That runs whenever `api` starts. On a server, run it daily as well, with `crontab -e`:
+
+```sh
+15 4 * * * cd "/path/to/semistrangers" && docker compose exec -T api python manage.py delete_old_guests
+```
+
 ## Change the secret key
 
 Usernames, display names and nicknames are encrypted with `SECRET_KEY`. After changing it, nobody

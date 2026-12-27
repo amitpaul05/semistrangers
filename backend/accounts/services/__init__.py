@@ -1,3 +1,4 @@
+from .cleanup import GuestCleanup
 from .entry import (
     EntryResult,
     EntryStrategy,
@@ -14,6 +15,7 @@ __all__ = (
     "AccountError",
     "EntryResult",
     "EntryStrategy",
+    "GuestCleanup",
     "GuestStrategy",
     "LoginStrategy",
     "RecoveryStrategy",

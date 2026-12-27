@@ -53,6 +53,11 @@ const SECTIONS = [
     title: "Your account",
     questions: [
       {
+        question: "Do I need an account?",
+        answer:
+          "Not to answer someone. Their code and a name are enough, but your friends are then only in that one browser. If you clear it, or close a private window, you can't get back to them. We delete that account when you log out or stay away for 90 days. Choose a username and password to keep your friends.",
+      },
+      {
         question: "How do I remove or block someone?",
         answer:
           "Tap their name on the Friends page. You disappear from each other's lists, and they aren't told why.",

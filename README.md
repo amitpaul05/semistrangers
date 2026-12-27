@@ -8,25 +8,30 @@ Add each other here once, and you can.
 It's free and runs in your browser. There is no app to install, and it doesn't ask for your email
 or phone number. It is not connected to Two Strangers.
 
-## 1. Create your account
+## 1. Someone gave you a code
 
-| Tap "Create account" | Fill in three things | Save your recovery code |
+| Type the code | Add a name | Wait until they accept |
 | --- | --- | --- |
-| <img src="docs/screenshots/welcome.png" width="240" alt="Welcome page with a Create account button"> | <img src="docs/screenshots/sign-up.png" width="240" alt="Sign up form with username, name and password"> | <img src="docs/screenshots/recovery-code.png" width="240" alt="Recovery code with a Copy code button"> |
+| <img src="docs/screenshots/welcome.png" width="240" alt="Welcome page with a box for a friend's code"> | <img src="docs/screenshots/name.png" width="240" alt="Form with the code and a name"> | <img src="docs/screenshots/waiting.png" width="240" alt="Friends page waiting for an answer"> |
 
-Friends see your name, never your username. The name doesn't have to be real.
+You don't need an account for this. The name doesn't have to be real. After your first chat you can
+choose a username and password. Until then, your friends are only in that one browser.
 
-Keep the recovery code somewhere safe. It is shown once, and it's the only way back in if you
-forget your password.
+## 2. You want a code to share
 
-## 2. Add your friend
-
-| Share your code | Or type theirs | They tap "Accept" |
+| Tap "Create account and get my code" | Save your recovery code | Share your code |
 | --- | --- | --- |
-| <img src="docs/screenshots/your-code.png" width="240" alt="Friends page with your code at the top"> | <img src="docs/screenshots/add-friend.png" width="240" alt="Add a friend form with a code typed in"> | <img src="docs/screenshots/accept.png" width="240" alt="Friend request with an Accept button"> |
+| <img src="docs/screenshots/sign-up.png" width="240" alt="Sign up form with username, name and password"> | <img src="docs/screenshots/recovery-code.png" width="240" alt="Recovery code with a Copy code button"> | <img src="docs/screenshots/your-code.png" width="240" alt="Friends page with your code at the top"> |
 
-Only one of you needs to add the other. Swap codes before you leave the anonymous chat, because
-you can't search for people here by name.
+Friends see your name, never your username. Keep the recovery code somewhere safe. It is shown once,
+and it's the only way back in if you forget your password.
+
+| They type it, and you accept | Or you type theirs |
+| --- | --- |
+| <img src="docs/screenshots/accept.png" width="240" alt="Someone wants to chat, with an Accept and chat button"> | <img src="docs/screenshots/add-friend.png" width="240" alt="Add a friend form with a code typed in"> |
+
+Only one of you needs to type the other's code. Send it before you leave the anonymous chat, because
+you can't search for people here by name. Check that site's rules first, because some don't allow it.
 
 ## 3. Chat
 
@@ -42,6 +47,10 @@ Ending the chat deletes every message for both of you. You stay friends, so you 
 any time.
 
 ## Questions
+
+**Do I need an account?**
+Not to answer someone who gave you a code. But without one, you lose your friends when you log out,
+clear your browser, close a private window or stay away for 90 days.
 
 **Can I message someone who is offline?**
 You can ask them to chat if they turned on notifications. They get one that says you want to chat

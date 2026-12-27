@@ -1,6 +1,7 @@
 import os
 import subprocess
 import sys
+from datetime import timedelta
 from io import StringIO
 
 import pytest
@@ -13,6 +14,7 @@ from django.contrib.sessions.models import Session
 from django.core.management import CommandError, call_command
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.management.commands import rotate_secret_key
@@ -95,8 +97,11 @@ class TestSignUpAndLogin(ApiTestCase):
         assert (request["display_name"], request["status"]) == ("Mitu", "PENDING")
         assert not User.objects.get(is_guest=True).has_usable_password()
 
-    def test_a_guest_can_save_their_account(self, api, alex):
+    def test_a_guest_can_save_their_account(self, api, alex, monkeypatch):
         details = {"friend_code": alex.friend_code, "display_name": "Mitu"}
+        assert api.post(f"{ACCOUNTS_URL}guest/", details).status_code == 201
+        assert api.post(f"{ACCOUNTS_URL}logout/").status_code == 204
+        assert not User.objects.filter(is_guest=True).exists()
         guest = api.post(f"{ACCOUNTS_URL}guest/", details).data["user"]
         session_key = api.cookies[settings.SESSION_COOKIE_NAME].value
         self.allow_notifications(api)
@@ -120,8 +125,27 @@ class TestSignUpAndLogin(ApiTestCase):
         assert api.cookies[settings.SESSION_COOKIE_NAME].value == session_key
         assert PushDevice.objects.count() == 1
         assert APIClient().post(f"{ACCOUNTS_URL}login/", saved).status_code == 200
+        # Every day someone visits, the login starts to count again.
+        assert not api.get(f"{ACCOUNTS_URL}session/").cookies.get(settings.SESSION_COOKIE_NAME)
+        monkeypatch.setattr(SessionService, "RENEW_EVERY_SECONDS", 0)
+        renewed = api.get(f"{ACCOUNTS_URL}session/").cookies[settings.SESSION_COOKIE_NAME]
+        assert (renewed.value, renewed["max-age"]) == (session_key, settings.SESSION_COOKIE_AGE)
+
         assert api.post(f"{ACCOUNTS_URL}logout/").status_code == 204
         assert not PushDevice.objects.exists()
+        assert User.objects.filter(friend_code=guest["friend_code"]).exists()
+
+    def test_only_old_guests_are_deleted(self, alex):
+        long_ago = timezone.now() - timedelta(seconds=settings.SESSION_COOKIE_AGE + 60)
+        old, returned, new = (User.objects.create_guest("Guest") for _ in range(3))
+        User.objects.exclude(pk=new.pk).update(date_joined=long_ago)
+        User.objects.filter(pk=returned.pk).update(last_online=timezone.now())
+        output = StringIO()
+
+        call_command("delete_old_guests", stdout=output)
+
+        assert "Deleted guests: 1" in output.getvalue()
+        assert set(User.objects.all()) == {alex, returned, new}
 
     def test_display_names_repeat_but_usernames_do_not(self, api):
         api.post(f"{ACCOUNTS_URL}signup/", SIGNUP)

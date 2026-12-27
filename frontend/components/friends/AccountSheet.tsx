@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 import { ActionRow } from "@/components/ui/ActionRow";
 import { Button } from "@/components/ui/Button";
 import { ListGroup } from "@/components/ui/ListGroup";
@@ -16,13 +18,40 @@ export function AccountSheet({ open, onClose }: AccountSheetProps) {
   const { user } = useStore(stores.session);
   const { blocked } = useStore(stores.friends);
 
-  const save = () => {
+  const [leaving, setLeaving] = useState(false);
+
+  const close = () => {
+    setLeaving(false);
     onClose();
+  };
+  const save = () => {
+    close();
     stores.session.startSaving();
   };
 
+  const logOut = () => stores.toast.guard(() => stores.session.logOut());
+
+  if (leaving) {
+    return (
+      <Sheet open={open} title="Log out for good?" onClose={close}>
+        <p className="text-[17px] leading-6 text-soft">
+          You haven&apos;t saved this account, so logging out deletes it. You lose your friends here,
+          and we can&apos;t bring them back.
+        </p>
+        <div className="space-y-2 pt-6">
+          <Button tone="primary" wide onClick={save}>
+            Save your account
+          </Button>
+          <Button tone="danger" wide onClick={logOut}>
+            Log out and delete it
+          </Button>
+        </div>
+      </Sheet>
+    );
+  }
+
   return (
-    <Sheet open={open} title={user?.display_name ?? ""} onClose={onClose}>
+    <Sheet open={open} title={user?.display_name ?? ""} onClose={close}>
       <div className="raised-rows space-y-8">
         {user?.is_guest ? (
           <ListGroup footer="Until then, it only works in this browser." presses="slide">
@@ -60,7 +89,7 @@ export function AccountSheet({ open, onClose }: AccountSheetProps) {
             icon="chevronRight"
             label="Log out"
             danger
-            onPress={() => stores.toast.guard(() => stores.session.logOut())}
+            onPress={() => (user?.is_guest ? setLeaving(true) : void logOut())}
           />
         </ListGroup>
       </div>

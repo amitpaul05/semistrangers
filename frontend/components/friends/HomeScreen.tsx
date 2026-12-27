@@ -9,6 +9,7 @@ import { IconButton } from "@/components/ui/IconButton";
 import { ListGroup } from "@/components/ui/ListGroup";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { useIsWide } from "@/hooks/useIsWide";
+import { useLeaveWarning } from "@/hooks/useLeaveWarning";
 import { useStore } from "@/hooks/useStore";
 import type { Friend } from "@/services/friend.service";
 import { stores } from "@/stores";
@@ -36,6 +37,7 @@ export function HomeScreen() {
   const isGuest = !!user?.is_guest;
   const addLabel = isGuest ? "Got another code?" : "Add a friend";
   const accepted = list.filter(({ status }) => status === "ACCEPTED");
+  useLeaveWarning(isGuest && accepted.length > 0);
   // A locked phone drops off, but the person you are chatting with has not gone.
   const isAround = ({ id }: Friend) => online.has(id) || (!ending && room?.friend === id);
   const waiting = list.filter(({ status }) => status === "PENDING");
