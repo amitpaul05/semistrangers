@@ -1,3 +1,4 @@
+import { SavePrompt } from "@/lib/save-prompt";
 import type { EntryValues } from "@/services/account.service";
 
 import { ChatStore } from "./chat.store";
@@ -33,15 +34,20 @@ class AppStores {
 
   /** The friend whose notification opened this page. */
   private notifiedBy: number | null = null;
-  private activeUsername: string | null = null;
+  /** Unlike the username, this never changes. */
+  private activeCode: string | null = null;
+  private lastChat = this.chat.state;
   /** A guest arrives with a request that still has to be asked. */
   private hasFirstRequest = false;
 
   start(): () => void {
-    const unsubscribe = this.session.subscribe(() => this.followSession());
+    const followed = [
+      this.session.subscribe(() => this.followSession()),
+      this.chat.subscribe(() => this.followChat()),
+    ];
     this.readNotification();
     void this.session.refresh();
-    return unsubscribe;
+    return () => followed.forEach((unsubscribe) => unsubscribe());
   }
 
   async enter<Way extends keyof EntryValues>(way: Way, values: EntryValues[Way]): Promise<void> {
@@ -62,10 +68,10 @@ class AppStores {
   }
 
   private followSession(): void {
-    const username = this.session.state.user?.username ?? null;
-    if (username === this.activeUsername) return;
-    this.activeUsername = username;
-    if (username) {
+    const code = this.session.state.user?.friend_code ?? null;
+    if (code === this.activeCode) return;
+    this.activeCode = code;
+    if (code) {
       this.loadFriends();
       this.lobby.open();
       this.notifications.open();
@@ -75,6 +81,15 @@ class AppStores {
       this.friends.clear();
       this.notifications.close();
     }
+  }
+
+  /** Right after their first chat a guest has someone to lose. */
+  private followChat(): void {
+    const { room, ending } = this.lastChat;
+    this.lastChat = this.chat.state;
+    if (!room || this.chat.state.room || ending === "replaced") return;
+    const { user } = this.session.state;
+    if (user?.is_guest && SavePrompt.claim(user.friend_code)) this.session.startSaving();
   }
 
   private async askFirstFriend(): Promise<void> {

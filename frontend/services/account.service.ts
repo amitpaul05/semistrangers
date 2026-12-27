@@ -17,6 +17,7 @@ export interface EntryValues {
   login: { username: string; password: string };
   signup: { username: string; display_name: string; password: string };
   guest: { friend_code: string; display_name: string };
+  save: { username: string; display_name: string; password: string };
   recover: { username: string; recovery_code: string; new_password: string };
 }
 

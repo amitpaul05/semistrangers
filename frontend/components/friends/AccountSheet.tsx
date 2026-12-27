@@ -16,15 +16,26 @@ export function AccountSheet({ open, onClose }: AccountSheetProps) {
   const { user } = useStore(stores.session);
   const { blocked } = useStore(stores.friends);
 
+  const save = () => {
+    onClose();
+    stores.session.startSaving();
+  };
+
   return (
     <Sheet open={open} title={user?.display_name ?? ""} onClose={onClose}>
       <div className="raised-rows space-y-8">
-        <ListGroup footer="Friends see your name, never your username.">
-          <li className="flex min-h-[50px] items-center justify-between gap-3 px-4 text-[17px]">
-            <span className="text-ink">Username</span>
-            <span className="truncate text-faint">{user?.username}</span>
-          </li>
-        </ListGroup>
+        {user?.is_guest ? (
+          <ListGroup footer="Until then, it only works in this browser." presses="slide">
+            <ActionRow icon="chevronRight" label="Save your account" onPress={save} />
+          </ListGroup>
+        ) : (
+          <ListGroup footer="Friends see your name, never your username.">
+            <li className="flex min-h-[50px] items-center justify-between gap-3 px-4 text-[17px]">
+              <span className="text-ink">Username</span>
+              <span className="truncate text-faint">{user?.username}</span>
+            </li>
+          </ListGroup>
+        )}
         {blocked.length > 0 && (
           <ListGroup title="Blocked">
             {blocked.map((person) => (

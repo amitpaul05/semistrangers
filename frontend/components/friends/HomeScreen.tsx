@@ -17,6 +17,7 @@ import { AccountSheet } from "./AccountSheet";
 import { AddFriendSheet } from "./AddFriendSheet";
 import { FriendRow } from "./FriendRow";
 import { FriendSheet } from "./FriendSheet";
+import { GetCodeCard } from "./GetCodeCard";
 import { InviteSheet } from "./InviteSheet";
 import { NotificationSwitch } from "./NotificationSwitch";
 import { OwnCode } from "./OwnCode";
@@ -89,7 +90,7 @@ export function HomeScreen() {
             </div>
           )}
           <div className="space-y-3">
-            {!isGuest && <OwnCode />}
+            {isGuest ? <GetCodeCard /> : <OwnCode />}
             <NotificationSwitch />
           </div>
           {loaded && !groups.length && <NoFriends isGuest={isGuest} />}

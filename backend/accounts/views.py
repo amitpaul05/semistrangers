@@ -2,7 +2,7 @@ from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import status
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -18,6 +18,7 @@ from .services import (
     GuestStrategy,
     LoginStrategy,
     RecoveryStrategy,
+    SaveGuestStrategy,
     SessionService,
     SignUpStrategy,
 )
@@ -83,6 +84,13 @@ class GuestView(EntryView):
     strategy_class = GuestStrategy
     success_status = status.HTTP_201_CREATED
     throttle_classes = [GuestIPThrottle]
+
+
+class SaveGuestView(EntryView):
+    permission_classes = [IsAuthenticated]
+    serializer_class = SignUpSerializer
+    strategy_class = SaveGuestStrategy
+    throttle_classes = [SignUpIPThrottle]
 
 
 class LoginView(EntryView):

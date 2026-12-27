@@ -4,6 +4,7 @@ from .entry import (
     GuestStrategy,
     LoginStrategy,
     RecoveryStrategy,
+    SaveGuestStrategy,
     SignUpStrategy,
 )
 from .exceptions import AccountError
@@ -16,6 +17,7 @@ __all__ = (
     "GuestStrategy",
     "LoginStrategy",
     "RecoveryStrategy",
+    "SaveGuestStrategy",
     "SessionService",
     "SignUpStrategy",
 )

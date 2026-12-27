@@ -13,7 +13,7 @@ import type { EntryValues } from "@/services/account.service";
 import { EntryForm } from "./EntryForm";
 import { NightStreet } from "./NightStreet";
 
-type Way = keyof EntryValues;
+type Way = Exclude<keyof EntryValues, "save">;
 
 const TITLES: Record<Way, string> = {
   signup: "Create your account",

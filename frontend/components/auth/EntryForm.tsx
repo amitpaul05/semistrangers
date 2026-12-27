@@ -27,26 +27,32 @@ const NAME = {
 };
 const PASSWORD = { type: "password", maxLength: 128 };
 
+const NEW_ACCOUNT: Fields = {
+  username: {
+    ...USERNAME,
+    required: "Choose a username.",
+    rules: [RULES.username],
+    hint: "Private. You only use it to log in.",
+  },
+  display_name: NAME,
+  password: {
+    ...PASSWORD,
+    label: "Password",
+    required: "Choose a password.",
+    rules: NEW_PASSWORD_RULES,
+    hint: "At least 8 characters.",
+    autoComplete: "new-password",
+  },
+};
+
 const FORMS: Record<Way, { submitLabel: string; fields: Fields }> = {
   signup: {
     submitLabel: "Create account",
-    fields: {
-      username: {
-        ...USERNAME,
-        required: "Choose a username.",
-        rules: [RULES.username],
-        hint: "Private. You only use it to log in.",
-      },
-      display_name: NAME,
-      password: {
-        ...PASSWORD,
-        label: "Password",
-        required: "Choose a password.",
-        rules: NEW_PASSWORD_RULES,
-        hint: "At least 8 characters.",
-        autoComplete: "new-password",
-      },
-    },
+    fields: NEW_ACCOUNT,
+  },
+  save: {
+    submitLabel: "Save my account",
+    fields: NEW_ACCOUNT,
   },
   guest: {
     submitLabel: "Ask to chat",

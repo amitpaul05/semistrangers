@@ -95,6 +95,34 @@ class TestSignUpAndLogin(ApiTestCase):
         assert (request["display_name"], request["status"]) == ("Mitu", "PENDING")
         assert not User.objects.get(is_guest=True).has_usable_password()
 
+    def test_a_guest_can_save_their_account(self, api, alex):
+        details = {"friend_code": alex.friend_code, "display_name": "Mitu"}
+        guest = api.post(f"{ACCOUNTS_URL}guest/", details).data["user"]
+        session_key = api.cookies[settings.SESSION_COOKIE_NAME].value
+        self.allow_notifications(api)
+        saved = {"username": "Mitu_DHK", "display_name": "Mitu", "password": PASSWORD}
+
+        assert APIClient().post(f"{ACCOUNTS_URL}save/", saved).status_code == 403
+        for change in ({"password": "mitu_dhk"}, {"username": alex.username.decrypt()}):
+            refused = api.post(f"{ACCOUNTS_URL}save/", {**saved, **change})
+            assert (refused.status_code, set(refused.data)) == (400, set(change))
+
+        response = api.post(f"{ACCOUNTS_URL}save/", saved)
+
+        assert response.status_code == 200
+        assert response.data["recovery_code"]
+        assert response.data["user"] == {**guest, "username": "mitu_dhk", "is_guest": False}
+        assert api.get(f"{ACCOUNTS_URL}session/").data["user"] == response.data["user"]
+        assert len(api.get("/backend/api/friends/").data) == 1
+        assert api.post(f"{ACCOUNTS_URL}save/", {**saved, "username": "again"}).status_code == 400
+
+        # The same session as before, so its sockets and its device still belong to it.
+        assert api.cookies[settings.SESSION_COOKIE_NAME].value == session_key
+        assert PushDevice.objects.count() == 1
+        assert APIClient().post(f"{ACCOUNTS_URL}login/", saved).status_code == 200
+        assert api.post(f"{ACCOUNTS_URL}logout/").status_code == 204
+        assert not PushDevice.objects.exists()
+
     def test_display_names_repeat_but_usernames_do_not(self, api):
         api.post(f"{ACCOUNTS_URL}signup/", SIGNUP)
 
