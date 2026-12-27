@@ -37,6 +37,18 @@ class AppStores {
     return unsubscribe;
   }
 
+  /** Whoever types a code wants to talk, so this asks right away. */
+  async addFriend(friendCode: string): Promise<void> {
+    const friend = await this.friends.add(friendCode);
+    const isRequest = friend.status === "PENDING";
+    const { online } = this.lobby.state;
+    const canAsk =
+      isRequest || friend.reachable || online.has(friend.id) || !!this.lobby.inviteFor(friend.id);
+    const name = FriendsStore.nameOf(friend);
+    this.toast.show(isRequest ? `Asked ${name}` : `You and ${name} are friends now`);
+    if (canAsk && !this.chat.state.room) this.lobby.invite(friend.id);
+  }
+
   private followSession(): void {
     const username = this.session.state.user?.username ?? null;
     if (username === this.activeUsername) return;

@@ -183,6 +183,8 @@ CHAT_INVITE_SECONDS = 30
 # Someone who gets a notification needs time to notice it. It is also how long the
 # next notification about the same friend has to wait.
 CHAT_AWAY_INVITE_SECONDS = 600
+# People they have not accepted can only cause a notification this often, all together.
+CHAT_REQUEST_NOTIFICATION_SECONDS = 60
 # How long someone who comes back still sees what became of their invite.
 CHAT_ANSWER_SECONDS = 600
 CHAT_MESSAGE_MAX_LENGTH = 500

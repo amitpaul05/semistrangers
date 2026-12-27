@@ -3,6 +3,7 @@ from asgiref.sync import sync_to_async
 
 from chat.redis import ChatKeys, RedisConnection
 from core.testing import SocketClient
+from friends.models import Block, Friendship
 from friends.tests.factories import FriendshipFactory
 
 from .base import PRESENCE_PATH, ChatTestCase
@@ -207,6 +208,23 @@ class TestInvites(ChatTestCase):
                     answers = (await back.receive_until("hello"))["answers"]
                     assert [answer["reason"] for answer in answers] == reasons
 
+            # Someone who is not a friend yet can ask too, and accepting does both.
+            row = Friendship.objects.filter(pk=friendship.pk)
+            await row.aupdate(status=Friendship.Status.PENDING)
+            await mitu.send(type="invite", friend=friendship.pk)
+            assert "Accept" in (await mitu.receive_until("error"))["message"]
+            await alex.send(type="invite", friend=friendship.pk)
+            assert (await mitu.receive_until("invite"))["expires_in"] == 600
+            await alex.send(type="accept", friend=friendship.pk)
+            assert (await alex.receive_until("error"))["request"] == "accept"
+            async with self.lobby(mitu_api) as refreshed:
+                hello = await refreshed.receive_until("hello")
+                assert (len(hello["invites"]), hello["online"]) == (1, [])
+                await refreshed.send(type="accept", friend=friendship.pk)
+                room = await refreshed.receive_until("room")
+            assert (await alex.receive_until("room"))["id"] == room["id"]
+            assert await row.filter(status=Friendship.Status.ACCEPTED).aexists()
+
     async def test_offline_friends_and_strangers_cannot_be_invited(
         self, alex_api, mitu_api, friendship, push_service
     ):
@@ -274,15 +292,45 @@ class TestInvites(ChatTestCase):
             await alex.send(type="invite", friend=friendship.pk)
             assert (await alex.receive_until("error"))["message"] == "They just went offline."
 
+        # Before a request is accepted the answer is always the same, and one of them notifies.
+        mitu = friendship.addressee
+        push_service.status = 201
+        push_service.sent.clear()
+        await sync_to_async(self.allow_notifications)(mitu_api)
+        for _ in range(2):
+            request = await sync_to_async(FriendshipFactory)(addressee=mitu, status="PENDING")
+            stranger_api = await sync_to_async(self.client_for)(request.requester)
+            async with self.lobby(stranger_api) as stranger:
+                await stranger.receive_until("hello")
+                await stranger.send(type="invite", friend=request.pk)
+                assert (await stranger.receive_until("invite_sent"))["expires_in"] == 600
+                await self.pushed(push_service)
+                await stranger.send(type="cancel", friend=request.pk)
+                await stranger.receive_until("invite_closed")
+                await Block.objects.aget_or_create(blocker=mitu, blocked=request.requester)
+                await stranger.send(type="invite", friend=request.pk)
+                assert (await stranger.receive_until("invite_sent"))["expires_in"] == 600
+                async with self.lobby(mitu_api) as lobby:
+                    assert (await lobby.receive_until("hello"))["invites"] == []
+        assert len(push_service.sent) == 1
+
     async def test_one_chat_at_a_time(self, mitu, alex_api, mitu_api, friendship):
         rafi_friendship = await sync_to_async(FriendshipFactory)(addressee=mitu)
         rafi_api = await sync_to_async(self.client_for)(rafi_friendship.requester)
         async with (
             self.live_chat(alex_api, mitu_api, friendship),
-            self.lobby(mitu_api),
+            self.lobby(mitu_api) as mitu_lobby,
             self.lobby(rafi_api) as rafi,
         ):
             await rafi.receive_until("hello")
             await rafi.send(type="invite", friend=rafi_friendship.pk)
 
             assert "already in a chat" in (await rafi.receive_until("error"))["message"]
+
+            # Someone not accepted yet must not learn that, and the chat is not disturbed.
+            await Friendship.objects.filter(pk=rafi_friendship.pk).aupdate(status="PENDING")
+            await rafi.send(type="invite", friend=rafi_friendship.pk)
+            assert (await rafi.receive_until("invite_sent"))["expires_in"] == 600
+            await mitu_lobby.send(type="ping")
+            while (frame := await mitu_lobby.receive())["type"] != "pong":
+                assert frame["type"] != "invite"

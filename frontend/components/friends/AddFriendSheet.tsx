@@ -4,7 +4,6 @@ import { Form } from "@/components/ui/Form";
 import { Sheet } from "@/components/ui/Sheet";
 import { RULES } from "@/lib/validation";
 import { stores } from "@/stores";
-import { FriendsStore } from "@/stores/friends.store";
 
 interface AddFriendSheetProps {
   open: boolean;
@@ -25,17 +24,13 @@ const FIELDS = {
 
 export function AddFriendSheet({ open, onClose }: AddFriendSheetProps) {
   const submit = async ({ friend_code }: Record<"friend_code", string>) => {
-    const friend = await stores.friends.add(friend_code);
-    const name = FriendsStore.nameOf(friend);
+    await stores.addFriend(friend_code);
     onClose();
-    stores.toast.show(
-      friend.status === "ACCEPTED" ? `You and ${name} are friends now` : `Asked ${name}`,
-    );
   };
 
   return (
     <Sheet open={open} title="Add a friend" onClose={onClose}>
-      <Form fields={FIELDS} submitLabel="Send request" onSubmit={submit} />
+      <Form fields={FIELDS} submitLabel="Ask to chat" onSubmit={submit} />
     </Sheet>
   );
 }

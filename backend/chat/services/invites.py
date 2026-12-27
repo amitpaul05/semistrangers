@@ -62,6 +62,22 @@ class InviteService:
         )
         return bool(claimed)
 
+    async def claim_request_notification(
+        self, friendship_id: int, inviter_id: int, recipient_id: int
+    ) -> bool:
+        """A new request is a new friendship, so these are also counted per recipient."""
+        if not await self.claim_notification(friendship_id, inviter_id):
+            return False
+        claimed = await self.redis.set(
+            ChatKeys.request_notified(recipient_id),
+            1,
+            nx=True,
+            ex=settings.CHAT_REQUEST_NOTIFICATION_SECONDS,
+        )
+        if not claimed:
+            await self.release_notification(friendship_id, inviter_id)
+        return bool(claimed)
+
     async def release_notification(self, friendship_id: int, inviter_id: int) -> None:
         await self.redis.delete(ChatKeys.notified(friendship_id, inviter_id))
 
