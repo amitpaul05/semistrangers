@@ -128,7 +128,10 @@ class TestManagingFriends(ApiTestCase):
         assert mitu_api.post(dismiss_url).status_code == 204
         assert seen_by(alex_api) == (False, False, False)
 
+        ChatRequestService(mitu).ask(friendship)
         ChatRequestService(alex).ask(friendship)
+        assert seen_by(alex_api) == (True, False, False)
+        assert seen_by(mitu_api) == (False, True, True)
         long_ago = timezone.now() - timedelta(seconds=settings.CHAT_REQUEST_SECONDS + 60)
         ChatRequest.objects.update(asked_at=long_ago)
         assert seen_by(mitu_api) == (False, False, False)

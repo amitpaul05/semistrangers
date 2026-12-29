@@ -240,11 +240,14 @@ class TestInvites(ChatTestCase):
             await alex.receive_until("request_left")
             await alex.send(type="invite", friend=friendship.pk)
             assert "already asked" in (await alex.receive_until("error"))["message"]
+            # Looking at another tab does not stop the chat from opening.
+            await self.hide(alex)
             async with self.lobby(mitu_api) as mitu:
                 assert (await mitu.receive_until("hello"))["invites"] == []
                 await mitu.send(type="invite", friend=friendship.pk)
                 room = await mitu.receive_until("room")
                 assert (await alex.receive_until("room"))["id"] == room["id"]
+            await self.hide(alex, on=False)
             assert not await ChatRequest.objects.aexists()
             async with self.chat(mitu_api, room["id"]) as chat:
                 await chat.receive_until("hello")
