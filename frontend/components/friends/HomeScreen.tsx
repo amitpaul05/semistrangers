@@ -20,10 +20,11 @@ import { FriendRow } from "./FriendRow";
 import { FriendSheet } from "./FriendSheet";
 import { GetCodeCard } from "./GetCodeCard";
 import { InviteSheet } from "./InviteSheet";
+import { NotificationsSheet } from "./NotificationsSheet";
 import { NotificationSwitch } from "./NotificationSwitch";
 import { OwnCode } from "./OwnCode";
 
-type OpenSheet = "add" | "account" | null;
+type OpenSheet = "add" | "account" | "notifications" | null;
 
 export function HomeScreen() {
   const { user } = useStore(stores.session);
@@ -35,6 +36,8 @@ export function HomeScreen() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
   const isGuest = !!user?.is_guest;
+  // Whoever is asking at this moment already has the screen.
+  const newCount = stores.friends.newlyAsking.filter(({ id }) => id !== stores.lobby.incoming?.friend).length;
   const addLabel = isGuest ? "Got another code?" : "Add a friend";
   const accepted = list.filter(({ status }) => status === "ACCEPTED");
   useLeaveWarning(isGuest && accepted.length > 0);
@@ -71,12 +74,30 @@ export function HomeScreen() {
               <StatusLabel online={connected}>{!connected && ", connecting"}</StatusLabel>
             </div>
           </div>
-          <IconButton
-            icon="person"
-            label="Your account"
-            onPress={() => setSheet("account")}
-            className="-mr-2 text-ink"
-          />
+          <div className="-mr-2 flex">
+            <div className="relative">
+              <IconButton
+                icon="bell"
+                label={newCount ? `Notifications, ${newCount} new` : "Notifications"}
+                onPress={() => setSheet("notifications")}
+                className="text-ink"
+              />
+              {newCount > 0 && (
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute right-0.5 top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-lamp px-1 text-[13px] font-semibold leading-none tabular-nums text-on-lamp"
+                >
+                  {newCount}
+                </span>
+              )}
+            </div>
+            <IconButton
+              icon="person"
+              label="Your account"
+              onPress={() => setSheet("account")}
+              className="text-ink"
+            />
+          </div>
         </div>
 
         <div className="space-y-8">
@@ -116,6 +137,7 @@ export function HomeScreen() {
       </div>
 
       <AddFriendSheet open={sheet === "add"} title={addLabel} onClose={() => setSheet(null)} />
+      <NotificationsSheet open={sheet === "notifications"} onClose={() => setSheet(null)} />
       <AccountSheet open={sheet === "account"} onClose={() => setSheet(null)} />
       <FriendSheet
         friend={list.find(({ id }) => id === selectedId)}

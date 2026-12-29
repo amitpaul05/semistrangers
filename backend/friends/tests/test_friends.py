@@ -1,10 +1,15 @@
+from datetime import timedelta
+
 import pytest
+from django.conf import settings
+from django.core.management import call_command
 from django.utils import timezone
 
 from accounts.models import User
 from accounts.tests.factories import PASSWORD, UserFactory
 from core.testing import ApiTestCase
-from friends.models import Friendship
+from friends.models import ChatRequest, Friendship
+from friends.services import ChatRequestService
 from friends.throttles import FriendRequestThrottle
 
 from .factories import FriendshipFactory
@@ -99,6 +104,36 @@ class TestManagingFriends(ApiTestCase):
         assert self.client_for(alex).delete(f"{blocks_url}{block.data['id']}/").status_code == 404
         assert self.client_for(mitu).delete(f"{blocks_url}{block.data['id']}/").status_code == 204
         assert len(self.client_for(mitu).get(FRIENDS_URL).data) == 1
+
+    def test_a_chat_request_waits_until_it_is_dismissed_or_too_old(self, alex, mitu):
+        friendship = FriendshipFactory(requester=alex, addressee=mitu)
+        alex_api, mitu_api = self.client_for(alex), self.client_for(mitu)
+        dismiss_url = f"{FRIENDS_URL}{friendship.pk}/dismiss-chat-request/"
+
+        def seen_by(client):
+            (friend,) = client.get(FRIENDS_URL).data
+            return bool(friend["asked_at"]), bool(friend["asked_me_at"]), friend["asked_me_is_new"]
+
+        assert ChatRequestService(alex).ask(friendship)
+        assert seen_by(alex_api) == (True, False, False)
+        assert seen_by(mitu_api) == (False, True, True)
+
+        # Only the person who was asked can see or dismiss it.
+        for client, still_new in ((alex_api, True), (mitu_api, False)):
+            assert client.post(f"{FRIENDS_URL}chat-requests-seen/").status_code == 204
+            assert seen_by(mitu_api) == (False, True, still_new)
+        assert alex_api.post(dismiss_url).status_code == 204
+        assert seen_by(mitu_api)[1] is True
+        assert self.client_for(UserFactory()).post(dismiss_url).status_code == 404
+        assert mitu_api.post(dismiss_url).status_code == 204
+        assert seen_by(alex_api) == (False, False, False)
+
+        ChatRequestService(alex).ask(friendship)
+        long_ago = timezone.now() - timedelta(seconds=settings.CHAT_REQUEST_SECONDS + 60)
+        ChatRequest.objects.update(asked_at=long_ago)
+        assert seen_by(mitu_api) == (False, False, False)
+        call_command("delete_old_guests")
+        assert not ChatRequest.objects.exists()
 
     def test_strangers_cannot_touch_a_friendship(self, alex, mitu):
         friendship = FriendshipFactory(requester=alex, addressee=mitu)

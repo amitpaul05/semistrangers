@@ -11,6 +11,11 @@ export interface Friend {
   last_online: string | null;
   /** They allow notifications, so they can be asked to chat while offline. */
   reachable: boolean;
+  /** When we asked to chat, while that still waits for an answer. */
+  asked_at: string | null;
+  /** When they asked us. */
+  asked_me_at: string | null;
+  asked_me_is_new: boolean;
 }
 
 export interface BlockedPerson {
@@ -40,6 +45,14 @@ class FriendService {
 
   rename(id: number, nickname: string): Promise<Friend> {
     return api.patch<Friend>(`${this.root}${id}/`, { nickname });
+  }
+
+  dismissChatRequest(id: number): Promise<void> {
+    return api.post(`${this.root}${id}/dismiss-chat-request/`);
+  }
+
+  markChatRequestsSeen(): Promise<void> {
+    return api.post(`${this.root}chat-requests-seen/`);
   }
 
   remove(id: number): Promise<void> {

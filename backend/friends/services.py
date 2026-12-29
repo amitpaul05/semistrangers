@@ -1,9 +1,14 @@
+from datetime import timedelta
+
+from django.conf import settings
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 
 from accounts.codes import FriendCode
 from accounts.models import User
+from core.realtime import SocketNotifier
 
-from .models import Block, Friendship
+from .models import Block, ChatRequest, Friendship
 
 
 class FriendshipError(Exception):
@@ -71,3 +76,59 @@ class FriendshipService:
         if existing.requester_id == self.user.pk:
             raise FriendshipError(self.ALREADY_SENT_MESSAGE)
         return self.accept(existing)
+
+
+class ChatRequestService:
+    """Requests to chat that wait until the other person comes back."""
+
+    def __init__(self, user):
+        self.user = user
+
+    def ask(self, friendship: Friendship) -> bool:
+        """False when they asked a moment ago."""
+        ChatRequest.objects.expired().delete()
+        now = timezone.now()
+        just_now = now - timedelta(seconds=settings.CHAT_INVITE_SECONDS)
+        if friendship.chat_requests.filter(sender=self.user, asked_at__gt=just_now).exists():
+            return False
+        ChatRequest.objects.update_or_create(
+            friendship=friendship,
+            sender=self.user,
+            defaults={"asked_at": now, "is_seen": False},
+        )
+        self._tell_both(friendship)
+        return True
+
+    def was_asked(self, friendship: Friendship) -> bool:
+        return (
+            friendship.chat_requests.exclude(sender=self.user)
+            .filter(asked_at__gte=ChatRequest.oldest())
+            .exists()
+        )
+
+    def take_back(self, friendship: Friendship) -> None:
+        self._remove(friendship, friendship.chat_requests.filter(sender=self.user))
+
+    def dismiss(self, friendship: Friendship) -> None:
+        self._remove(friendship, friendship.chat_requests.exclude(sender=self.user))
+
+    def settle(self, friendship: Friendship) -> None:
+        """They are chatting, so nobody is waiting any more."""
+        self._remove(friendship, friendship.chat_requests.all())
+
+    def mark_seen(self) -> None:
+        unseen = ChatRequest.objects.filter(
+            friendship__in=Friendship.objects.visible_to(self.user), is_seen=False
+        ).exclude(sender=self.user)
+        # Only this person's other tabs hear about it, never whoever asked.
+        if unseen.update(is_seen=True):
+            SocketNotifier.friends_changed(self.user.pk)
+
+    def _remove(self, friendship: Friendship, requests) -> None:
+        deleted, _ = requests.delete()
+        if deleted:
+            self._tell_both(friendship)
+
+    @staticmethod
+    def _tell_both(friendship: Friendship) -> None:
+        SocketNotifier.friends_changed(friendship.requester_id, friendship.addressee_id)

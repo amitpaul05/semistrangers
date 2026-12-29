@@ -1,9 +1,11 @@
+import asyncio
+
 import pytest
 from asgiref.sync import sync_to_async
 
 from chat.redis import ChatKeys, RedisConnection
 from core.testing import SocketClient
-from friends.models import Block, Friendship
+from friends.models import Block, ChatRequest, Friendship
 from friends.tests.factories import FriendshipFactory
 
 from .base import PRESENCE_PATH, ChatTestCase
@@ -200,7 +202,7 @@ class TestInvites(ChatTestCase):
                     assert (invite["friend"], invite["direction"]) == (friendship.pk, direction)
                     assert 1 <= invite["expires_in"] <= invite["lasts"] == 3
 
-            await mitu.communicator.receive_nothing(3.2)
+            await asyncio.sleep(3.2)
             await mitu.send(type="accept", friend=friendship.pk)
             assert (await mitu.receive_until("error"))["message"] == "That invite has expired."
             for api, reasons in ((alex_api, ["unanswered"]), (mitu_api, [])):
@@ -225,17 +227,31 @@ class TestInvites(ChatTestCase):
             assert (await alex.receive_until("room"))["id"] == room["id"]
             assert await row.filter(status=Friendship.Status.ACCEPTED).aexists()
 
-    async def test_offline_friends_and_strangers_cannot_be_invited(
+    async def test_a_request_reaches_friends_who_are_away(
         self, alex_api, mitu_api, friendship, push_service
     ):
         async with self.lobby(alex_api) as alex:
             await alex.receive_until("hello")
-            await alex.send(type="invite", friend=friendship.pk)
-            assert (await alex.receive_until("error"))["message"] == "They just went offline."
             await alex.send(type="invite", friend=friendship.pk + 1)
             assert (await alex.receive_until("error"))["friend"] == friendship.pk + 1
 
-            # Unless they allow notifications.
+            # Without notifications it waits on the site, until they come back.
+            await alex.send(type="invite", friend=friendship.pk)
+            await alex.receive_until("request_left")
+            await alex.send(type="invite", friend=friendship.pk)
+            assert "already asked" in (await alex.receive_until("error"))["message"]
+            async with self.lobby(mitu_api) as mitu:
+                assert (await mitu.receive_until("hello"))["invites"] == []
+                await mitu.send(type="invite", friend=friendship.pk)
+                room = await mitu.receive_until("room")
+                assert (await alex.receive_until("room"))["id"] == room["id"]
+            assert not await ChatRequest.objects.aexists()
+            async with self.chat(mitu_api, room["id"]) as chat:
+                await chat.receive_until("hello")
+                await chat.send(type="end")
+                await chat.receive_until("ended")
+
+            # With them they hear about it right away.
             await sync_to_async(self.allow_notifications)(mitu_api)
             await alex.send(type="invite", friend=friendship.pk)
             assert (await alex.receive_until("invite_sent"))["expires_in"] == 600
@@ -249,10 +265,12 @@ class TestInvites(ChatTestCase):
             ]
             await alex.send(type="cancel", friend=friendship.pk)
             await alex.receive_until("invite_closed")
+            assert not await ChatRequest.objects.aexists()
             await alex.send(type="invite", friend=friendship.pk)
-            assert "already got a notification" in (await alex.receive_until("error"))["message"]
+            await alex.receive_until("request_left")
             assert len(push_service.sent) == 1
 
+            await alex.send(type="cancel", friend=friendship.pk)
             async with self.lobby(mitu_api) as mitu:
                 await mitu.receive_until("hello")
                 await alex.send(type="invite", friend=friendship.pk)
@@ -285,12 +303,12 @@ class TestInvites(ChatTestCase):
 
         async with self.lobby(alex_api) as alex:
             await alex.receive_until("hello")
-            await RedisConnection.get().delete(ChatKeys.notified(friendship.pk, friendship.requester_id))
+            notified = ChatKeys.notified(friendship.pk, friendship.requester_id)
+            await RedisConnection.get().delete(notified)
             push_service.status = 410
             await alex.send(type="invite", friend=friendship.pk)
-            assert "can't be notified" in (await alex.receive_until("error"))["message"]
-            await alex.send(type="invite", friend=friendship.pk)
-            assert (await alex.receive_until("error"))["message"] == "They just went offline."
+            await alex.receive_until("request_left")
+            assert await ChatRequest.objects.filter(sender=friendship.requester).aexists()
 
         # Before a request is accepted the answer is always the same, and one of them notifies.
         mitu = friendship.addressee
@@ -325,7 +343,7 @@ class TestInvites(ChatTestCase):
             await rafi.receive_until("hello")
             await rafi.send(type="invite", friend=rafi_friendship.pk)
 
-            assert "already in a chat" in (await rafi.receive_until("error"))["message"]
+            await rafi.receive_until("request_left")
 
             # Someone not accepted yet must not learn that, and the chat is not disturbed.
             await Friendship.objects.filter(pk=rafi_friendship.pk).aupdate(status="PENDING")

@@ -26,7 +26,7 @@ const STEPS = [
   },
   {
     title: "Ask to chat",
-    text: "If they turned on notifications, their phone tells them and they have 10 minutes to answer, even when they're offline. Otherwise they need to have the site open, and get 30 seconds.",
+    text: "You can ask any friend, even one who is offline. If they turned on notifications, their phone tells them and they have 10 minutes to answer. If they miss it, they see that you asked under the bell when they come back.",
   },
   {
     title: "Talk, then let it go",

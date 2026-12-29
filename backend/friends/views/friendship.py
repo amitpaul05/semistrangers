@@ -12,7 +12,7 @@ from friends.serializers import (
     FriendshipSerializer,
     NicknameSerializer,
 )
-from friends.services import FriendshipError, FriendshipService
+from friends.services import ChatRequestService, FriendshipError, FriendshipService
 from friends.throttles import FriendRequestThrottle
 
 
@@ -32,7 +32,9 @@ class FriendshipViewSet(ListModelMixin, GenericViewSet):
             .get_queryset()
             .visible_to(self.request.user)
             .select_related("requester", "addressee")
-            .prefetch_related("requester__push_devices", "addressee__push_devices")
+            .prefetch_related(
+                "requester__push_devices", "addressee__push_devices", "chat_requests"
+            )
         )
 
     def get_throttles(self):
@@ -66,6 +68,16 @@ class FriendshipViewSet(ListModelMixin, GenericViewSet):
         # Only the person who was asked can accept.
         friendship = get_object_or_404(self.get_queryset(), pk=pk, addressee=request.user)
         return Response(self.get_serializer(self.service.accept(friendship)).data)
+
+    @action(detail=True, methods=["post"], url_path="dismiss-chat-request")
+    def dismiss_chat_request(self, request, pk=None):
+        ChatRequestService(request.user).dismiss(self.get_object())
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=False, methods=["post"], url_path="chat-requests-seen")
+    def chat_requests_seen(self, request):
+        ChatRequestService(request.user).mark_seen()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     @action(detail=True, methods=["post"])
     def block(self, request, pk=None):
