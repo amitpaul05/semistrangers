@@ -34,6 +34,8 @@ export function FriendRow({ friend, onSelect }: FriendRowProps) {
   const isOnline = online.has(friend.id) && !reconnecting;
   const isPending = friend.status === "PENDING";
   const isRequest = isPending && friend.direction === "incoming";
+  // Without this, nothing says why there is no button to ask them.
+  const unreachable = !isPending && !isOnline && !isPartner && !friend.reachable;
   const answered = answer && ` · ${ANSWER_LABELS[answer.reason]}`;
   const detail = () => {
     // Whether they are online stays private until they accept.
@@ -73,6 +75,9 @@ export function FriendRow({ friend, onSelect }: FriendRowProps) {
             {FriendsStore.nameOf(friend)}
           </span>
           <span className="block text-[15px] leading-5 text-faint">{detail()}</span>
+          {unreachable && (
+            <span className="block text-[15px] leading-5 text-faint">Notifications off</span>
+          )}
           {asking && (
             <span className="mt-1.5 block max-w-32">
               <Countdown invite={invite} />
