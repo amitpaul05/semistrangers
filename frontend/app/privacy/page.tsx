@@ -35,7 +35,7 @@ const SECTIONS = [
       {
         question: "What do you store?",
         answer:
-          "Your username and name, who your friends are and who you blocked, any nicknames you gave them, when you joined and when you were last online. Names, usernames and nicknames are encrypted in the database. Your password can't be read back, not even by us. We also need your browser's notification address if you turn notifications on.",
+          "Your username and name, who your friends are and who you blocked, any nicknames you gave them, who asked you to chat in the last 7 days without an answer, when you joined and when you were last online. Names, usernames and nicknames are encrypted in the database. Your password can't be read back, not even by us. We also need your browser's notification address if you turn notifications on.",
       },
       {
         question: "Do you use ads or tracking?",

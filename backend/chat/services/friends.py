@@ -1,7 +1,7 @@
 from channels.db import database_sync_to_async
 
 from friends.models import Block, Friendship
-from friends.services import FriendshipService
+from friends.services import ChatRequestService, FriendshipService
 
 
 class FriendDirectory:
@@ -37,6 +37,30 @@ class FriendDirectory:
     @database_sync_to_async
     def is_blocked_by(self, user_id: int) -> bool:
         return Block.objects.filter(blocker=user_id, blocked=self.user).exists()
+
+    @database_sync_to_async
+    def ask_to_chat(self, friendship_id: int) -> bool:
+        return self._chat_requests.ask(Friendship.objects.get(pk=friendship_id))
+
+    @database_sync_to_async
+    def was_asked_to_chat(self, friendship_id: int) -> bool:
+        return self._chat_requests.was_asked(Friendship.objects.get(pk=friendship_id))
+
+    @database_sync_to_async
+    def take_back_chat_request(self, friendship_id: int) -> None:
+        self._chat_requests.take_back(Friendship.objects.get(pk=friendship_id))
+
+    @database_sync_to_async
+    def dismiss_chat_request(self, friendship_id: int) -> None:
+        self._chat_requests.dismiss(Friendship.objects.get(pk=friendship_id))
+
+    @database_sync_to_async
+    def settle_chat_requests(self, friendship_id: int) -> None:
+        self._chat_requests.settle(Friendship.objects.get(pk=friendship_id))
+
+    @property
+    def _chat_requests(self) -> ChatRequestService:
+        return ChatRequestService(self.user)
 
     def _requests(self):
         return Friendship.objects.visible_to(self.user).filter(status=Friendship.Status.PENDING)

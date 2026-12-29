@@ -26,6 +26,8 @@ class AppStores {
     onFriendsChanged: () => this.loadFriends(),
     onFriendSeen: (friend, lastOnline) => this.friends.seen(friend, lastOnline),
     onNotice: (message) => this.toast.show(message),
+    onRequestLeft: (friend) =>
+      this.toast.show(`${this.friends.nameById(friend)} will see that you asked.`),
     onReady: () => {
       this.answerNotification();
       void this.askFirstFriend();
@@ -59,12 +61,9 @@ class AppStores {
   async addFriend(friendCode: string): Promise<void> {
     const friend = await this.friends.add(friendCode);
     const isRequest = friend.status === "PENDING";
-    const { online } = this.lobby.state;
-    const canAsk =
-      isRequest || friend.reachable || online.has(friend.id) || !!this.lobby.inviteFor(friend.id);
     const name = FriendsStore.nameOf(friend);
     this.toast.show(isRequest ? `Asked ${name}` : `You and ${name} are friends now`);
-    if (canAsk && !this.chat.state.room) this.lobby.invite(friend.id);
+    if (!this.chat.state.room) this.lobby.invite(friend.id);
   }
 
   private followSession(): void {
@@ -112,7 +111,7 @@ class AppStores {
     this.notifiedBy = null;
     if (friend === null || this.lobby.inviteFor(friend) || this.lobby.answerFrom(friend)) return;
     if (this.chat.state.room || this.lobby.state.roomElsewhere) return;
-    this.toast.show("That request has ended.");
+    this.toast.show("That request has ended. Look under the bell to see who asked.");
   }
 
   private loadFriends(): void {

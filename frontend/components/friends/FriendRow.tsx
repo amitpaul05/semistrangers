@@ -34,8 +34,9 @@ export function FriendRow({ friend, onSelect }: FriendRowProps) {
   const isOnline = online.has(friend.id) && !reconnecting;
   const isPending = friend.status === "PENDING";
   const isRequest = isPending && friend.direction === "incoming";
-  // Without this, nothing says why there is no button to ask them.
-  const unreachable = !isPending && !isOnline && !isPartner && !friend.reachable;
+  const isWaiting = !!friend.asked_at && !invite && !isPartner;
+  // Asking again would change nothing before they come back.
+  const canTakeBack = isWaiting && !isPending && !isOnline && !friend.reachable;
   const answered = answer && ` · ${ANSWER_LABELS[answer.reason]}`;
   const detail = () => {
     // Whether they are online stays private until they accept.
@@ -75,8 +76,8 @@ export function FriendRow({ friend, onSelect }: FriendRowProps) {
             {FriendsStore.nameOf(friend)}
           </span>
           <span className="block text-[15px] leading-5 text-faint">{detail()}</span>
-          {unreachable && (
-            <span className="block text-[15px] leading-5 text-faint">Notifications off</span>
+          {isWaiting && (
+            <span className="block text-[15px] leading-5 text-faint">They&apos;ll see you asked</span>
           )}
           {asking && (
             <span className="mt-1.5 block max-w-32">
@@ -94,7 +95,7 @@ export function FriendRow({ friend, onSelect }: FriendRowProps) {
           Accept
         </Button>
       )}
-      {asking && (
+      {(asking || canTakeBack) && (
         <Button compact onClick={() => stores.lobby.cancel(friend.id)}>
           Cancel
         </Button>
@@ -104,7 +105,7 @@ export function FriendRow({ friend, onSelect }: FriendRowProps) {
           Ask again
         </Button>
       )}
-      {(isOnline || friend.reachable) && !invite && !chatting && (
+      {!isPending && !canTakeBack && !invite && !chatting && (
         <Button compact tone={isOnline ? "lit" : "quiet"} onClick={() => stores.lobby.invite(friend.id)}>
           Ask to chat
         </Button>

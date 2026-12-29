@@ -2,7 +2,7 @@ from datetime import datetime
 
 from rest_framework import serializers
 
-from friends.models import Friendship
+from friends.models import ChatRequest, Friendship
 
 
 class FriendshipSerializer(serializers.ModelSerializer):
@@ -14,6 +14,9 @@ class FriendshipSerializer(serializers.ModelSerializer):
     nickname = serializers.SerializerMethodField()
     last_online = serializers.SerializerMethodField()
     reachable = serializers.SerializerMethodField()
+    asked_at = serializers.SerializerMethodField()
+    asked_me_at = serializers.SerializerMethodField()
+    asked_me_is_new = serializers.SerializerMethodField()
 
     class Meta:
         model = Friendship
@@ -26,6 +29,9 @@ class FriendshipSerializer(serializers.ModelSerializer):
             "nickname",
             "last_online",
             "reachable",
+            "asked_at",
+            "asked_me_at",
+            "asked_me_is_new",
         )
         read_only_fields = fields
 
@@ -56,6 +62,31 @@ class FriendshipSerializer(serializers.ModelSerializer):
         if friendship.status != Friendship.Status.ACCEPTED:
             return False
         return bool(friendship.other(self.viewer).push_devices.all())
+
+    def get_asked_at(self, friendship) -> datetime | None:
+        """When the viewer asked to chat, while that still waits for an answer."""
+        request = self._chat_request_from(friendship, self.viewer.pk)
+        return request and request.asked_at
+
+    def get_asked_me_at(self, friendship) -> datetime | None:
+        request = self._chat_request_from(friendship, friendship.other_id(self.viewer.pk))
+        return request and request.asked_at
+
+    def get_asked_me_is_new(self, friendship) -> bool:
+        request = self._chat_request_from(friendship, friendship.other_id(self.viewer.pk))
+        return bool(request) and not request.is_seen
+
+    @staticmethod
+    def _chat_request_from(friendship, user_id: int) -> ChatRequest | None:
+        oldest = ChatRequest.oldest()
+        return next(
+            (
+                request
+                for request in friendship.chat_requests.all()
+                if request.sender_id == user_id and request.asked_at >= oldest
+            ),
+            None,
+        )
 
 
 class FriendRequestSerializer(serializers.Serializer):

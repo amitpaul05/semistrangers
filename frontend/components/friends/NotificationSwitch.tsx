@@ -40,7 +40,7 @@ export function NotificationSwitch() {
         <h2 id="notifications" className="text-[17px] font-medium leading-[22px] text-ink">
           {suggesting
             ? `Get notified when ${name} ${friend ? "answers" : "wants to chat"}`
-            : "Notifications"}
+            : "Notifications when you're away"}
         </h2>
         <p
           id="notifications-help"

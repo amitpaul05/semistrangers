@@ -40,6 +40,8 @@ interface LobbyEvents {
   onFriendSeen: (friend: number, lastOnline: string) => void;
   onInviteOver: (friend: number) => void;
   onNotice: (message: string) => void;
+  /** They could not answer now, so our request waits in their notifications. */
+  onRequestLeft: (friend: number) => void;
   /** The server has said what is going on. */
   onReady: () => void;
 }
@@ -113,6 +115,7 @@ export class LobbyStore extends LiveStore<LobbyState> {
       }
       this.dropInvite(friend);
     },
+    request_left: ({ friend }: FriendFrame) => this.events.onRequestLeft(friend),
     room: (room: OpenRoom) => {
       this.set({
         invites: [],

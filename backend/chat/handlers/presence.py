@@ -69,6 +69,7 @@ class FriendFrameHandler(FrameHandler):
             await cls._give_up(consumer, friendship_id, friend_id)
         for user_id in (friend_id, consumer.user.pk):
             await consumer.invites.forget_answer(friendship_id, inviter_id=user_id)
+        await consumer.friends.settle_chat_requests(friendship_id)
 
         event = {"type": "room.opened", "room": room_id, "friend": friendship_id}
         # Only the tabs that took part open the chat; the others just drop the invite.
@@ -103,10 +104,7 @@ class FriendFrameHandler(FrameHandler):
 class InviteHandler(FriendFrameHandler):
     type = "invite"
 
-    OFFLINE_MESSAGE = "They just went offline."
     PENDING_MESSAGE = "You already asked. Give them a moment."
-    NOTIFIED_MESSAGE = "They already got a notification. Try again in a few minutes."
-    UNREACHABLE_MESSAGE = "They can't be notified right now."
     ACCEPT_FIRST_MESSAGE = "Accept their request first."
 
     async def handle_friend(self, consumer, friendship_id, friend_id) -> None:
@@ -116,21 +114,23 @@ class InviteHandler(FriendFrameHandler):
             return
         if await consumer.invites.seconds_left(friendship_id, inviter_id=consumer.user.pk):
             raise ChatError(self.PENDING_MESSAGE)
-        for user_id in (consumer.user.pk, friend_id):
-            if await consumer.rooms.active_for(user_id):
-                raise ChatError(consumer.rooms.BUSY_MESSAGE)
+        if await consumer.rooms.active_for(consumer.user.pk):
+            raise ChatError(consumer.rooms.BUSY_MESSAGE)
+        if await consumer.rooms.active_for(friend_id):
+            await self._leave_request(consumer, friendship_id)
+            return
+        if await self._answers_earlier_request(consumer, friendship_id, friend_id):
+            await self.open_room(consumer, friendship_id, friend_id)
+            return
 
         notifier = ChatNotifier(friendship_id, recipient_id=friend_id)
         is_connected = await consumer.presence.is_connected(friend_id)
-        should_notify = await notifier.can_reach()
+        should_notify = await notifier.can_reach() and await consumer.invites.claim_notification(
+            friendship_id, consumer.user.pk
+        )
         if not should_notify and not is_connected:
-            raise ChatError(self.OFFLINE_MESSAGE)
-        if should_notify:
-            should_notify = await consumer.invites.claim_notification(
-                friendship_id, consumer.user.pk
-            )
-            if not should_notify and not is_connected:
-                raise ChatError(self.NOTIFIED_MESSAGE)
+            await self._leave_request(consumer, friendship_id)
+            return
 
         # The invite comes first: a friend who is here should not wait for the push service.
         await self._create_invite(
@@ -142,7 +142,7 @@ class InviteHandler(FriendFrameHandler):
         if should_notify and not await notifier.wants_to_chat():
             await consumer.invites.release_notification(friendship_id, consumer.user.pk)
             if not is_connected:
-                await self._give_up_asking(consumer, friendship_id, friend_id)
+                await self._stop_waiting(consumer, friendship_id, friend_id)
 
     async def handle_request(self, consumer, request) -> None:
         user_id, friend_id = consumer.user.pk, request.addressee_id
@@ -176,6 +176,7 @@ class InviteHandler(FriendFrameHandler):
             friendship_id, consumer.user.pk, consumer.channel_name, seconds
         ):
             raise ChatError(self.PENDING_MESSAGE)
+        await consumer.friends.ask_to_chat(friendship_id)
         if tell_friend:
             await consumer.channel_layer.group_send(
                 Groups.lobby(friend_id),
@@ -185,11 +186,30 @@ class InviteHandler(FriendFrameHandler):
             {"type": "invite_sent", "friend": friendship_id, "expires_in": seconds}
         )
 
-    async def _give_up_asking(self, consumer, friendship_id: int, friend_id: int) -> None:
-        """Nobody would ever hear about this invite, unless they came and answered already."""
+    async def _answers_earlier_request(
+        self, consumer, friendship_id: int, friend_id: int
+    ) -> bool:
+        """They asked while this person was away, and are looking at the site right now."""
+        if not await consumer.friends.was_asked_to_chat(friendship_id):
+            return False
+        if not await consumer.presence.is_watching(friend_id):
+            return False
+        channel = await consumer.presence.live_channel(friend_id, "")
+        return await consumer.invites.create(
+            friendship_id, friend_id, channel, settings.CHAT_INVITE_SECONDS
+        )
+
+    async def _leave_request(self, consumer, friendship_id: int) -> None:
+        """Nobody can answer now, so it waits in their notifications."""
+        if not await consumer.friends.ask_to_chat(friendship_id):
+            raise ChatError(self.PENDING_MESSAGE)
+        await consumer.send_json({"type": "request_left", "friend": friendship_id})
+
+    async def _stop_waiting(self, consumer, friendship_id: int, friend_id: int) -> None:
+        """No notification went out, unless they came and answered already."""
         if await consumer.invites.withdraw(friendship_id, consumer.user.pk):
             await self.close_invite(consumer, friendship_id, friend_id, "unreachable")
-            raise ChatError(self.UNREACHABLE_MESSAGE)
+            await consumer.send_json({"type": "request_left", "friend": friendship_id})
 
 
 class AcceptHandler(FriendFrameHandler):
@@ -214,6 +234,7 @@ class DeclineHandler(FriendFrameHandler):
     async def handle_friend(self, consumer, friendship_id, friend_id) -> None:
         if not await consumer.invites.decline(friendship_id, inviter_id=friend_id):
             return
+        await consumer.friends.dismiss_chat_request(friendship_id)
         await self.close_invite(consumer, friendship_id, friend_id, "declined")
         if not await consumer.presence.is_watching(friend_id):
             await ChatNotifier(friendship_id, recipient_id=friend_id).cannot_chat()
@@ -223,5 +244,6 @@ class CancelHandler(FriendFrameHandler):
     type = "cancel"
 
     async def handle_friend(self, consumer, friendship_id, friend_id) -> None:
+        await consumer.friends.take_back_chat_request(friendship_id)
         if await consumer.invites.withdraw(friendship_id, inviter_id=consumer.user.pk):
             await self.close_invite(consumer, friendship_id, friend_id, "cancelled")

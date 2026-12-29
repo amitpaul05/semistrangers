@@ -33,6 +33,17 @@ export class FriendsStore extends Store<FriendsState> {
     return friend ? FriendsStore.nameOf(friend) : null;
   }
 
+  /** Everyone who asked to chat and still waits, newest first. */
+  get asking(): Friend[] {
+    return this.state.list
+      .filter(({ asked_me_at }) => asked_me_at)
+      .sort((a, b) => Date.parse(b.asked_me_at ?? "") - Date.parse(a.asked_me_at ?? ""));
+  }
+
+  get newlyAsking(): Friend[] {
+    return this.asking.filter(({ asked_me_is_new }) => asked_me_is_new);
+  }
+
   async load(): Promise<void> {
     const [list, blocked] = await Promise.all([friendships.list(), friendships.blocked()]);
     this.set({ loaded: true, list, blocked });
@@ -62,6 +73,14 @@ export class FriendsStore extends Store<FriendsState> {
 
   rename(id: number, nickname: string): Promise<void> {
     return this.change(friendships.rename(id, nickname));
+  }
+
+  dismissChatRequest(id: number): Promise<void> {
+    return this.change(friendships.dismissChatRequest(id));
+  }
+
+  markAsked(): Promise<void> {
+    return this.change(friendships.markChatRequestsSeen());
   }
 
   remove(id: number): Promise<void> {

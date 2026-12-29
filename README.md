@@ -53,11 +53,12 @@ Not to answer someone who gave you a code. But without one, you lose your friend
 your browser, close a private window or stay away for 90 days.
 
 **Can I message someone who is offline?**
-You can ask them to chat if they turned on notifications. They get one that says you want to chat
-and have 10 minutes to answer. Messages only work once you're both in the chat.
+You can always ask them to chat. If they turned on notifications, their phone tells them and they
+have 10 minutes to answer. If not, or if they miss it, they see that you asked under the bell when
+they come back, for up to 7 days. Messages only work once you're both in the chat.
 
 **Will my phone notify me?**
-Yes, if you turn on "Notifications" on the Friends page and your browser allows it. You're told when
+Yes, if you turn on notifications on the Friends page and your browser allows it. You're told when
 a friend wants to chat, and when they can't chat after you asked and left. On iPhone, add the site to
 your home screen first and open it from there.
 
