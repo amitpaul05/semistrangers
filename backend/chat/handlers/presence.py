@@ -189,10 +189,10 @@ class InviteHandler(FriendFrameHandler):
     async def _answers_earlier_request(
         self, consumer, friendship_id: int, friend_id: int
     ) -> bool:
-        """They asked while this person was away, and are looking at the site right now."""
+        """They asked while this person was away, and still have the site open."""
         if not await consumer.friends.was_asked_to_chat(friendship_id):
             return False
-        if not await consumer.presence.is_watching(friend_id):
+        if not await consumer.presence.is_connected(friend_id):
             return False
         channel = await consumer.presence.live_channel(friend_id, "")
         return await consumer.invites.create(

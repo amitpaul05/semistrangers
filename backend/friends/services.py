@@ -96,6 +96,8 @@ class ChatRequestService:
             sender=self.user,
             defaults={"asked_at": now, "is_seen": False},
         )
+        # Asking back answers their request, so only the newest one waits.
+        friendship.chat_requests.exclude(sender=self.user).delete()
         self._tell_both(friendship)
         return True
 
